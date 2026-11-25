@@ -1,0 +1,22 @@
+{
+  "name": "pi-pair",
+  "version": "0.1.0",
+  "description": "Pair workflow protocol as a Pi package: disposable sessions, a living WBS, and enforced cross review.",
+  "type": "module",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./src/index.ts"],
+    "skills": ["./skills/pair"]
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "lint": "oxlint",
+    "format": "oxfmt"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.6.0",
+    "@types/node": "latest",
+    "typescript": "latest"
+  }
+}

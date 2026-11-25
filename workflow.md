@@ -1,0 +1,105 @@
+# Pair — Especificación del Flujo de Trabajo
+
+**Pair** es un protocolo de desarrollo de software asistido por IA diseñado para mantener al humano y al agente trabajando en sincronía, evitando la pérdida de control, la sobreingeniería y las revisiones masivas de código.
+
+---
+
+## 1. Principios Fundamentales
+
+- **Puro protocolo:** Pair define únicamente el proceso de trabajo. No impone principios de ingeniería (como YAGNI, KISS o estilos de código) ni plantillas rígidas; esos aspectos se delegan al ecosistema del usuario (`AGENTS.md`, _skills_ o convenciones propias).
+- **Simetría Autor / Revisor:** Ningún artefacto (PRD, WBS o código) avanza sin doble filtro. Quien no escribe, valida.
+- **Control explícito sobre el código:** Por defecto, el humano es el implementador principal. La IA nunca modifica código sin permiso explícito (a menos que se configure como implementadora).
+- **Sesiones aisladas y _stateless_:** Cada fase y cada hito se ejecutan en una sesión nueva para evitar la degradación del contexto. La WBS actúa como estado persistente, permitiendo migrar a una sesión nueva en cualquier momento sin perder progreso.
+
+---
+
+## 2. Configuración
+
+Pair se adapta a las preferencias del usuario mediante cuatro parámetros configurables (a nivel global o por proyecto):
+
+| Parámetro                       | Opciones                  | Por defecto | Descripción                                                                                                                               |
+| :------------------------------ | :------------------------ | :---------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| **`implementador`**             | `humano` / `ia`           | `humano`    | Define quién escribe el código durante la Fase 3.                                                                                         |
+| **`granularidad_planeamiento`** | `por_tarea` / `por_hito`  | `por_tarea` | Define si el enfoque técnico se acuerda al inicio del hito o antes de cada tarea atómica.                                                 |
+| **`frecuencia_commit`**         | `por_tarea` / `por_hito`  | `por_tarea` | Define en qué momento del ciclo se realiza el commit en el repositorio.                                                                   |
+| **`modo_commit`**               | `auto` / `manual` / `off` | `auto`      | `auto`: la IA commitea automáticamente.<br>`manual`: la IA solicita permiso antes de commitear.<br>`off`: el humano gestiona los commits. |
+
+---
+
+## 3. Fases del Flujo de Trabajo
+
+### Fase 1: Diseño y Acotamiento (PRD)
+
+- **Sesión:** Nueva conversación dedicada exclusivamente a esta fase.
+- **Dinámica:** Conversación abierta entre humano e IA para definir qué se va a construir, los requerimientos clave y el alcance de la primera versión.
+- **Documentación (sin templates fijos):** Cuando el alcance está maduro, el agente sugiere dinámicamente generar un esqueleto de PRD en la conversación (o redactarlo), respetando cualquier estructura o _skill_ que el usuario prefiera utilizar.
+- **Validación cruzada:**
+  - _Por defecto:_ El humano completa el PRD y la IA lo valida (buscando ambigüedades, vacíos o contradicciones).
+  - _Delegado:_ La IA redacta el PRD y el humano lo valida y ajusta.
+- **Salida:** Documento **PRD** aprobado. Queda en el repositorio como fuente de verdad **bajo demanda**.
+
+---
+
+### Fase 2: Desglose de Trabajo (WBS)
+
+- **Sesión:** Nueva conversación a partir del PRD aprobado.
+- **Dinámica:** Se descompone el proyecto en una estructura de trabajo (Work Breakdown Structure). Al igual que en la Fase 1, no existen plantillas rígidas: el formato surge de la conversación o de una _skill_ del usuario.
+- **Validación cruzada:** Por defecto escribe el humano y valida la IA, con opción de delegar la redacción a la IA para validación humana.
+- **Invariantes mínimas de la WBS:** Para que la Fase 3 funcione de forma autónoma y _stateless_, la WBS debe cumplir tres reglas:
+  1. **Jerarquía mínima de 2 niveles:** Hitos → Tareas atómicas (se permiten niveles intermedios adicionales, como sub-hitos).
+  2. **Ejecución exclusiva en nodos hoja:** Solo las tareas atómicas (nodos hoja) se implementan. Un hito o sub-hito se considera cerrado únicamente cuando todas sus hojas están completas.
+  3. **Autoexplicación y estado:** Cada nodo hoja debe contener el detalle suficiente para implementarse sin releer el PRD completo, y mantener un estado visible (`pendiente` / `completado`).
+
+---
+
+### Fase 3: Implementación
+
+La Fase 3 es un ciclo continuo que finaliza cuando no quedan nodos hoja pendientes en la WBS.
+
+- **Aislamiento:** Cada **hito** se desarrolla en una única sesión nueva. Si la ventana de contexto se llena durante un hito extenso, el usuario puede abrir una sesión nueva y continuar desde la última tarea pendiente en la WBS.
+
+#### Protocolo interno de una sesión de hito
+
+1. **Arranque de sesión:**
+   - La IA carga únicamente el **hito actual de la WBS** y la configuración activa de Pair (junto con el `AGENTS.md` / _skills_ del proyecto).
+   - El PRD **no** se carga por defecto; solo se consulta bajo demanda ante dudas de alcance o negocio.
+
+2. **Planeamiento:**
+   - Si `granularidad_planeamiento == por_hito`: humano e IA acuerdan el enfoque general y orden de ejecución de todo el hito al comienzo de la sesión.
+   - Si `granularidad_planeamiento == por_tarea`: el enfoque se acuerda brevemente justo antes de iniciar cada nodo hoja.
+
+3. **Ejecución por nodo hoja (micro-loop):**
+   - **Modo `humano` (por defecto):** El humano implementa la tarea. La IA opera en modo **navegador** (responde dudas, busca referencias, actúa de _sparring_) y tiene **prohibido modificar código** sin permiso explícito. El humano puede delegar tareas puntuales a la IA si lo desea.
+   - **Modo `ia`:** La IA implementa exclusivamente el nodo hoja en curso siguiendo el enfoque acordado.
+
+4. **Review cruzado (puerta de calidad):**
+   - **Si implementó el humano → revisa la IA:** Verifica lógica, posibles bugs, compilación sin errores ni _warnings_ y cumplimiento exacto de la tarea. Si detecta problemas, reporta qué corregir y vuelven a iterar (sin editar código salvo autorización).
+   - **Si implementó la IA → revisa el humano:** Inspecciona el cambio acotado y aprueba o solicita ajustes.
+
+5. **Cierre de tarea:**
+   - Aprobado el review, se marca el nodo hoja como completado en la WBS.
+   - Si `frecuencia_commit == por_tarea`, se ejecuta el commit según el `modo_commit` configurado.
+
+6. **Cierre de hito:**
+   - Al completar todos los nodos hoja del hito, se realiza una verificación rápida de integración del conjunto.
+   - Si `frecuencia_commit == por_hito`, se ejecuta el commit según el `modo_commit` configurado.
+   - Se cierra la sesión.
+
+---
+
+## 4. Gestión de Cambios (WBS Viva)
+
+La WBS no es un documento estático; evoluciona junto con el proyecto mediante dos vías según el impacto del cambio:
+
+### Cambios menores (en caliente)
+
+- **Cuándo aplica:** Durante la Fase 3 surge la necesidad de agregar una tarea atómica no prevista (un test adicional, un _helper_, un ajuste menor) dentro del alcance del hito actual.
+- **Procedimiento:** Cualquiera de las dos partes propone la nueva tarea, la otra valida, se agrega a la WBS y se continúa en la misma sesión.
+
+### Cambios mayores (cambio de alcance)
+
+- **Cuándo aplica:** Se desea incorporar una nueva _feature_, una integración nueva o modificar el alcance definido originalmente.
+- **Procedimiento:** No se fuerza dentro de la sesión de implementación actual. Se dispara una mini-iteración:
+  1. Se actualiza el **PRD** con la ampliación o modificación de alcance.
+  2. En una sesión limpia, se agregan los **nuevos hitos** correspondientes a la **WBS**.
+  3. Se retoma la Fase 3 siguiendo el protocolo habitual.
