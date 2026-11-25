@@ -46,6 +46,10 @@ export function wbsPath(root: string): string {
   return path.join(root, PAIR_DIR, WBS_FILE);
 }
 
+function setKey<K extends keyof PairConfig>(config: PairConfig, key: K, value: PairConfig[K]): void {
+  config[key] = value;
+}
+
 export type LoadResult =
   | { ok: true; config: PairConfig; explicit: boolean }
   | { ok: false; errors: string[] };
@@ -81,7 +85,7 @@ export function loadConfig(root: string): LoadResult {
       );
       continue;
     }
-    config[key] = value as PairConfig[typeof key];
+    setKey(config, key, value as PairConfig[typeof key]);
   }
   const unknownKeys = Object.keys(record).filter((k) => !CONFIG_KEYS.includes(k as keyof PairConfig));
   for (const key of unknownKeys) {
@@ -119,7 +123,7 @@ export function applyConfigArgs(base: PairConfig, args: string[]): LoadResult {
       errors.push(`${key} debe ser uno de: ${ALLOWED[key].join(" | ")} (recibí ${JSON.stringify(value)})`);
       continue;
     }
-    config[key] = value as PairConfig[typeof key];
+    setKey(config, key, value as PairConfig[typeof key]);
   }
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, config, explicit: true };

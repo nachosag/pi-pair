@@ -197,6 +197,18 @@ export function currentMilestone(doc: WbsDoc): WbsMilestone | null {
   return doc.milestones.find((m) => !milestoneIsDone(m)) ?? null;
 }
 
+/** Free detail lines indented under a leaf (its self-contained body). */
+export function leafDetail(text: string, lineIndex: number): string {
+  const lines = text.split("\n");
+  const detail: string[] = [];
+  for (let i = lineIndex + 1; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (line.trim() === "" || !/^\s{2,}\S/.test(line)) break;
+    detail.push(line.trim());
+  }
+  return detail.join("\n");
+}
+
 export function findLeafById(doc: WbsDoc, id: string): { milestone: WbsMilestone; leaf: WbsLeaf } | null {
   for (const milestone of doc.milestones) {
     const leaf = milestone.leaves.find((l) => l.id === id);
