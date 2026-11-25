@@ -60,17 +60,17 @@ Fuente de verdad del protocolo: `workflow.md` (no resumir; citar textual en Spec
 
 | ID  | Specs   | Ruta | Commit |
 | --- | ------- | ---- | ------ |
-| T1  | S1,S2,S10 | Inline — scaffold del paquete (package.json con manifest `pi`, tsconfig desde templates, .gitignore) + `src/config.ts` (lectura/validación/escritura de `pair/config.json` con defaults) | |
-| T2  | S4       | Inline — `src/wbs.ts`: parser/serializer markdown de la WBS (hitos = headings `## Hito`, sub-hitos = headings anidados, hojas = checklist con ID `tNN`, contenido libre preservado) + invariantes + `bun test` | |
-| T3  | S6,S10   | Inline — `src/blocking.ts`: modo navegador vía `pi.setActiveTools` (quita edit/write/powershell; bash queda, leak documentado) + toggle de delegación | |
-| T4  | S2,S3    | Inline — comandos `/pair:config` y `/pair:prd` (conversación de acotamiento + validación cruzada; PRD a `pair/PRD.md`) | |
-| T5  | S4       | Inline — comando `/pair:wbs` (desglose + validación de invariantes con reporte) | |
-| T6  | S5       | Inline — comando `/pair:start [hito]` (hidrata solo hito actual + config; PRD excluido; aplica modo navegador si `implementador=humano`) | |
-| T7  | S5       | Inline — comando `/pair:task` (planeamiento `por_tarea`/`por_hito`, marca hoja en curso) | |
-| T8  | S7,S8    | Inline — comandos `/pair:review` (dirección según quién implementó) y `/pair:done` (marca hoja completada + commit según frecuencia/modo) | |
-| T9  | S8,S9    | Inline — comandos `/pair:milestone-close` (integración + commit por_hito) y `/pair:change` (menor: agrega hoja vía handler; mayor: guía mini-iteración) | |
-| T10 | S1-S10   | Inline — `skills/pair/SKILL.md` (protocolo Pair como instrucciones del modelo) + `README.md` | |
-| T11 | todas    | Inline — verificación: `bun test` + `tsc --noEmit` + oxlint | |
+| T1  | S1,S2,S10 | Inline — scaffold del paquete (package.json con manifest `pi`, tsconfig desde templates, .gitignore) + `src/config.ts` (lectura/validación/escritura de `pair/config.json` con defaults) | 75dc249 |
+| T2  | S4       | Inline — `src/wbs.ts`: parser/serializer markdown de la WBS (hitos = headings `## Hito`, sub-hitos = headings anidados, hojas = checklist con ID `tNN`, contenido libre preservado) + invariantes + `bun test` | 75dc249 |
+| T3  | S6,S10   | Inline — `src/blocking.ts`: modo navegador vía `pi.setActiveTools` (quita edit/write/powershell; bash queda, leak documentado) + toggle de delegación | 162b835 |
+| T4  | S2,S3    | Inline — comandos `/pair:config` y `/pair:prd` (conversación de acotamiento + validación cruzada; PRD a `pair/PRD.md`) | 162b835 |
+| T5  | S4       | Inline — comando `/pair:wbs` (desglose + validación de invariantes con reporte) | 162b835 |
+| T6  | S5       | Inline — comando `/pair:start [hito]` (hidrata solo hito actual + config; PRD excluido; aplica modo navegador si `implementador=humano`) | 162b835 |
+| T7  | S5       | Inline — comando `/pair:task` (planeamiento `por_tarea`/`por_hito`, marca hoja en curso) | 162b835 |
+| T8  | S7,S8    | Inline — comandos `/pair:review` (dirección según quién implementó) y `/pair:done` (marca hoja completada + commit según frecuencia/modo) | 162b835 |
+| T9  | S8,S9    | Inline — comandos `/pair:milestone-close` (integración + commit por_hito) y `/pair:change` (menor: agrega hoja vía handler; mayor: guía mini-iteración) | 162b835 |
+| T10 | S1-S10   | Inline — `skills/pair/SKILL.md` (protocolo Pair como instrucciones del modelo) + `README.md` | feat(docs) |
+| T11 | todas    | Inline — verificación: `bun test` (13/13) + `tsc --noEmit` limpio + oxlint 0 + smoke SDK 7/7 (`scripts/smoke-sdk.ts`) | feat(docs) |
 
 Decisiones de routing: todo inline. Los comandos comparten helpers de protocolo y
 voz del mensaje; no hay unidades de comportamiento independientes lo bastante

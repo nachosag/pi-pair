@@ -10,7 +10,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
  * workflow. Ceiling and upgrade path: replace bash in navigator mode with a
  * sandboxed read-only exec tool that whitelists build/test commands.
  */
-const MUTATING_TOOLS: readonly string[] = ["edit", "write", "powershell"];
+const MUTATING_TOOLS: ReadonlySet<string> = new Set(["edit", "write", "powershell"]);
 
 export interface NavigatorState {
   active: boolean;
@@ -24,7 +24,7 @@ export function createNavigatorState(): NavigatorState {
 export function enableNavigatorMode(pi: ExtensionAPI, state: NavigatorState): void {
   if (state.active) return;
   state.savedTools = pi.getActiveTools();
-  pi.setActiveTools(state.savedTools.filter((tool) => !MUTATING_TOOLS.includes(tool)));
+  pi.setActiveTools((state.savedTools ?? []).filter((tool) => !MUTATING_TOOLS.has(tool)));
   state.active = true;
 }
 

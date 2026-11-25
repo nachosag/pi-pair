@@ -33,11 +33,11 @@ export interface WbsDoc {
   idlessLeaves: number;
 }
 
-const MILESTONE_HEADING = /^##\s+Hito\b(.*)$/;
-const LEAF_ITEM = /^(\s*)-\s*\[([ xX])\]\s*(.*)$/;
+const MILESTONE_HEADING = /^##\s+Hito\b(.*)$/u;
+const LEAF_ITEM = /^(\s*)-\s*\[([ xX])\]\s*(.*)$/u;
 
 function parseLeaf(rest: string, lineIndex: number, done: boolean): WbsLeaf {
-  const idMatch = rest.match(/^t(\d+)\b\s*(?:[—–-]\s*)?(.*)$/);
+  const idMatch = rest.match(/^t(\d+)\b\s*(?:[—–-]\s*)?(.*)$/u);
   if (idMatch) {
     const n = Number(idMatch[1]);
     return {
@@ -62,7 +62,7 @@ export function parseWbs(text: string): WbsDoc {
     if (heading) {
       if (current) current.endLine = i;
       const rawTitle = (heading[1] ?? "").trim();
-      const numMatch = rawTitle.match(/^(\d+)\s*(?:[—–:]\s*)?(.*)$/);
+      const numMatch = rawTitle.match(/^(\d+)\s*(?:[—–:]\s*)?(.*)$/u);
       current = {
         number: numMatch ? Number(numMatch[1]) : null,
         title: numMatch ? (numMatch[2] ?? "").trim() || rawTitle : rawTitle,
@@ -128,7 +128,7 @@ export function nextLeafId(text: string): string {
   for (const line of text.split("\n")) {
     const match = line.match(LEAF_ITEM);
     if (!match) continue;
-    const id = ((match[3] ?? "").trim().match(/^t(\d+)\b/) ?? [])[1];
+    const id = ((match[3] ?? "").trim().match(/^t(\d+)\b/u) ?? [])[1];
     if (id !== undefined) max = Math.max(max, Number(id));
   }
   return `t${String(max + 1).padStart(2, "0")}`;
@@ -149,7 +149,7 @@ export function markLeafDone(
     const parsed = parseLeaf(rest, i, wasDone);
     if (parsed.id !== id) continue;
     if (parsed.done) return { ok: false, error: `La hoja ${id} ya estaba completada.` };
-    lines[i] = line.replace(/\[([ xX])\]/, "[x]");
+    lines[i] = line.replace(/\[([ xX])\]/u, "[x]");
     return { ok: true, text: lines.join("\n") };
   }
   return { ok: false, error: `No encontré la hoja ${id} en la WBS.` };
@@ -203,7 +203,7 @@ export function leafDetail(text: string, lineIndex: number): string {
   const detail: string[] = [];
   for (let i = lineIndex + 1; i < lines.length; i++) {
     const line = lines[i] ?? "";
-    if (line.trim() === "" || !/^\s{2,}\S/.test(line)) break;
+    if (line.trim() === "" || !/^\s{2,}\S/u.test(line)) break;
     detail.push(line.trim());
   }
   return detail.join("\n");

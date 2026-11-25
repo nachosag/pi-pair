@@ -1,14 +1,14 @@
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import type { ModoCommit, PairConfig } from "../config.ts";
 import {
+  type WbsDoc,
+  type WbsLeaf,
+  type WbsMilestone,
   findLeafById,
   markLeafDone,
   milestoneIsDone,
   parseWbs,
   pendingLeaves,
-  type WbsDoc,
-  type WbsLeaf,
-  type WbsMilestone,
 } from "../wbs.ts";
 import { disableNavigatorMode, enableNavigatorMode } from "../blocking.ts";
 import type { PairSessionState } from "../state.ts";

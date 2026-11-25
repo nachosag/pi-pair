@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import {
+  type PairConfig,
   applyConfigArgs,
   loadConfig,
   prdPath,
   saveConfig,
   wbsPath,
-  type PairConfig,
 } from "../config.ts";
 import { parseWbs, validateWbs } from "../wbs.ts";
 import { prdPhaseMessage, wbsPhaseMessage } from "../protocol.ts";
@@ -97,7 +97,7 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
     description: "Pair Fase 1: acotamiento y validación cruzada del PRD",
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const hasPrd = fs.existsSync(prdPath(ctx.cwd));
-      const iaDrafts = /\b(delegar|redacta)\b/i.test(args);
+      const iaDrafts = /\b(delegar|redacta)\b/iu.test(args);
       pi.setSessionName("Pair — PRD");
       pi.sendUserMessage(prdPhaseMessage(hasPrd, iaDrafts));
     },

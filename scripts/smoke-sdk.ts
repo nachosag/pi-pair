@@ -8,10 +8,10 @@
  * - /pair:change menor appends a new leaf with the next id
  */
 import {
-  createAgentSession,
   DefaultResourceLoader,
-  getAgentDir,
   SessionManager,
+  createAgentSession,
+  getAgentDir,
 } from "@earendil-works/pi-coding-agent";
 import fs from "node:fs";
 import path from "node:path";

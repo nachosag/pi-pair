@@ -152,12 +152,7 @@ export function wbsPhaseMessage(hasPrd: boolean): string {
     "- Solo las hojas se implementan; un hito se cierra cuando todas sus hojas están completas.",
     "- Cada hoja debe autoexplicarse: detalle suficiente para implementarse sin releer el PRD completo.",
   ];
-  if (!hasPrd) {
-    lines.push(
-      "",
-      "No encuentro pair/PRD.md: armá la WBS igual si el humano lo pide, pero avisá que la Fase 1 quedó pendiente.",
-    );
-  } else {
+  if (hasPrd) {
     lines.push(
       "",
       "El PRD está en pair/PRD.md (cargalo para desglosar). Validación cruzada: por defecto el humano escribe y vos validás; podés redactar vos si el humano lo delega.",
