@@ -26,7 +26,10 @@
     "prefer-const": "error",
     "import/no-cycle": "error",
     "typescript/no-explicit-any": "warn",
-    "typescript/explicit-function-return-type": ["error", { "allowExpressions": true }]
+    "typescript/explicit-function-return-type": [
+      "error",
+      { "allowExpressions": true }
+    ]
   },
   "options": {
     "denyWarnings": true,

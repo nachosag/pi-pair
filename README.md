@@ -41,18 +41,18 @@ pair/
 
 ## Comandos
 
-| Comando | Qué hace |
-| --- | --- |
-| `/pair:config [clave=valor ...]` | Lee o setea la configuración |
-| `/pair:prd [delegar]` | Fase 1: acotamiento y validación cruzada del PRD |
-| `/pair:wbs` | Fase 2: desglose y validación de invariantes |
-| `/pair:start [hito]` | Fase 3: hidrata la sesión con el hito actual (PRD excluido) |
-| `/pair:task [id]` | Planeamiento y hoja en curso según granularidad |
-| `/pair:review [id]` | Puerta de calidad; la lente depende de quién implementó |
-| `/pair:done [id]` | Marca la hoja completada y commitea según config |
-| `/pair:milestone-close` | Verificación de integración y commit por_hito |
-| `/pair:delegate on\|off` | Delegación puntual de una hoja a la IA |
-| `/pair:change menor\|mayor` | Cambios en caliente o de alcance |
+| Comando                          | Qué hace                                                    |
+| -------------------------------- | ----------------------------------------------------------- |
+| `/pair:config [clave=valor ...]` | Lee o setea la configuración                                |
+| `/pair:prd [delegar]`            | Fase 1: acotamiento y validación cruzada del PRD            |
+| `/pair:wbs`                      | Fase 2: desglose y validación de invariantes                |
+| `/pair:start [hito]`             | Fase 3: hidrata la sesión con el hito actual (PRD excluido) |
+| `/pair:task [id]`                | Planeamiento y hoja en curso según granularidad             |
+| `/pair:review [id]`              | Puerta de calidad; la lente depende de quién implementó     |
+| `/pair:done [id]`                | Marca la hoja completada y commitea según config            |
+| `/pair:milestone-close`          | Verificación de integración y commit por_hito               |
+| `/pair:delegate on\|off`         | Delegación puntual de una hoja a la IA                      |
+| `/pair:change menor\|mayor`      | Cambios en caliente o de alcance                            |
 
 ## Configuración
 

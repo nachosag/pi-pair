@@ -47,30 +47,30 @@ Fuente de verdad del protocolo: `workflow.md` (no resumir; citar textual en Spec
 - **S8** (cierre): "Aprobado el review, se marca el nodo hoja como completado en
   la WBS. Si `frecuencia_commit == por_tarea`, se ejecuta el commit según el
   `modo_commit`." Cierre de hito: "verificación rápida de integración del conjunto"
-  + commit si `por_hito`. `auto`: commitea; `manual`: pide confirmación; `off`: el
-  humano gestiona.
+  - commit si `por_hito`. `auto`: commitea; `manual`: pide confirmación; `off`: el
+    humano gestiona.
 - **S9** (WBS viva): menor: "Cualquiera de las dos partes propone la nueva tarea,
   la otra valida, se agrega a la WBS y se continúa en la misma sesión"; mayor:
   mini-iteración (actualizar PRD → sesión limpia agrega hitos a la WBS → se retoma
   Fase 3).
 - **S10** (alcance v1, decisiones del usuario): v1 = **flujo completo** (fases 1-3
-  + cambios), enforcement = **bloqueo real de tools**.
+  - cambios), enforcement = **bloqueo real de tools**.
 
 ## Tasks
 
-| ID  | Specs   | Ruta | Commit |
-| --- | ------- | ---- | ------ |
-| T1  | S1,S2,S10 | Inline — scaffold del paquete (package.json con manifest `pi`, tsconfig desde templates, .gitignore) + `src/config.ts` (lectura/validación/escritura de `pair/config.json` con defaults) | 75dc249 |
-| T2  | S4       | Inline — `src/wbs.ts`: parser/serializer markdown de la WBS (hitos = headings `## Hito`, sub-hitos = headings anidados, hojas = checklist con ID `tNN`, contenido libre preservado) + invariantes + `bun test` | 75dc249 |
-| T3  | S6,S10   | Inline — `src/blocking.ts`: modo navegador vía `pi.setActiveTools` (quita edit/write/powershell; bash queda, leak documentado) + toggle de delegación | 162b835 |
-| T4  | S2,S3    | Inline — comandos `/pair:config` y `/pair:prd` (conversación de acotamiento + validación cruzada; PRD a `pair/PRD.md`) | 162b835 |
-| T5  | S4       | Inline — comando `/pair:wbs` (desglose + validación de invariantes con reporte) | 162b835 |
-| T6  | S5       | Inline — comando `/pair:start [hito]` (hidrata solo hito actual + config; PRD excluido; aplica modo navegador si `implementador=humano`) | 162b835 |
-| T7  | S5       | Inline — comando `/pair:task` (planeamiento `por_tarea`/`por_hito`, marca hoja en curso) | 162b835 |
-| T8  | S7,S8    | Inline — comandos `/pair:review` (dirección según quién implementó) y `/pair:done` (marca hoja completada + commit según frecuencia/modo) | 162b835 |
-| T9  | S8,S9    | Inline — comandos `/pair:milestone-close` (integración + commit por_hito) y `/pair:change` (menor: agrega hoja vía handler; mayor: guía mini-iteración) | 162b835 |
-| T10 | S1-S10   | Inline — `skills/pair/SKILL.md` (protocolo Pair como instrucciones del modelo) + `README.md` | feat(docs) |
-| T11 | todas    | Inline — verificación: `bun test` (13/13) + `tsc --noEmit` limpio + oxlint 0 + smoke SDK 7/7 (`scripts/smoke-sdk.ts`) | feat(docs) |
+| ID  | Specs     | Ruta                                                                                                                                                                                                           | Commit     |
+| --- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| T1  | S1,S2,S10 | Inline — scaffold del paquete (package.json con manifest `pi`, tsconfig desde templates, .gitignore) + `src/config.ts` (lectura/validación/escritura de `pair/config.json` con defaults)                       | 75dc249    |
+| T2  | S4        | Inline — `src/wbs.ts`: parser/serializer markdown de la WBS (hitos = headings `## Hito`, sub-hitos = headings anidados, hojas = checklist con ID `tNN`, contenido libre preservado) + invariantes + `bun test` | 75dc249    |
+| T3  | S6,S10    | Inline — `src/blocking.ts`: modo navegador vía `pi.setActiveTools` (quita edit/write/powershell; bash queda, leak documentado) + toggle de delegación                                                          | 162b835    |
+| T4  | S2,S3     | Inline — comandos `/pair:config` y `/pair:prd` (conversación de acotamiento + validación cruzada; PRD a `pair/PRD.md`)                                                                                         | 162b835    |
+| T5  | S4        | Inline — comando `/pair:wbs` (desglose + validación de invariantes con reporte)                                                                                                                                | 162b835    |
+| T6  | S5        | Inline — comando `/pair:start [hito]` (hidrata solo hito actual + config; PRD excluido; aplica modo navegador si `implementador=humano`)                                                                       | 162b835    |
+| T7  | S5        | Inline — comando `/pair:task` (planeamiento `por_tarea`/`por_hito`, marca hoja en curso)                                                                                                                       | 162b835    |
+| T8  | S7,S8     | Inline — comandos `/pair:review` (dirección según quién implementó) y `/pair:done` (marca hoja completada + commit según frecuencia/modo)                                                                      | 162b835    |
+| T9  | S8,S9     | Inline — comandos `/pair:milestone-close` (integración + commit por_hito) y `/pair:change` (menor: agrega hoja vía handler; mayor: guía mini-iteración)                                                        | 162b835    |
+| T10 | S1-S10    | Inline — `skills/pair/SKILL.md` (protocolo Pair como instrucciones del modelo) + `README.md`                                                                                                                   | feat(docs) |
+| T11 | todas     | Inline — verificación: `bun test` (13/13) + `tsc --noEmit` limpio + oxlint 0 + smoke SDK 7/7 (`scripts/smoke-sdk.ts`)                                                                                          | feat(docs) |
 
 Decisiones de routing: todo inline. Los comandos comparten helpers de protocolo y
 voz del mensaje; no hay unidades de comportamiento independientes lo bastante

@@ -34,7 +34,7 @@ skill define tu conducta dentro de ese marco.
    demanda.
 2. **WBS (Fase 2)** — desglose desde el PRD. El formato surge de la conversación
    o de las skills del usuario; la envoltura mínima es: hitos como `## Hito N —
-   nombre` (sub-hitos permitidos como headings más profundos) y tareas atómicas
+nombre` (sub-hitos permitidos como headings más profundos) y tareas atómicas
    como `- [ ] tNN — título` con detalle libre debajo. Invariantes: solo las hojas
    se ejecutan; un hito se cierra cuando todas sus hojas están completas; cada
    hoja debe autoexplicarse sin releer el PRD. Comando: `/pair:wbs`.
