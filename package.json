@@ -1,9 +1,24 @@
 {
-  "name": "pi-pair",
+  "name": "pi-pair-workflow",
   "version": "0.1.0",
   "description": "Pair workflow protocol as a Pi package: disposable sessions, a living WBS, and enforced cross review.",
   "keywords": [
-    "pi-package"
+    "agent",
+    "pair-programming",
+    "pi-package",
+    "workflow"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nachosag/pi-pair.git"
+  },
+  "files": [
+    "src",
+    "skills",
+    "README.md",
+    "workflow.md",
+    "LICENSE"
   ],
   "type": "module",
   "scripts": {

@@ -12,9 +12,11 @@ commits según configuración.
 ## Instalación
 
 ```bash
-pi install /ruta/a/pi-pair        # local
-# o, publicado:
-pi install npm:pi-pair
+pi install npm:pi-pair-workflow
+# o desde el repo:
+pi install git:github.com/nachosag/pi-pair
+# o, mientras no está publicado, desde una ruta local:
+pi install /ruta/a/pi-pair
 ```
 
 ## El workflow
