@@ -191,25 +191,6 @@ export function addLeaf(
   return { ok: true, text: lines.join('\n'), id }
 }
 
-/** Raw slice of one milestone section (for /pair:start hydration). */
-export function milestoneSlice(text: string, selector: string): string | null {
-  const doc = parseWbs(text)
-  const needle = selector.trim().toLowerCase()
-  const milestone =
-    doc.milestones.find(
-      (m) => m.number !== null && `h${m.number}` === needle,
-    ) ??
-    doc.milestones.find((m) => String(m.number) === needle) ??
-    doc.milestones.find((m) => m.title.toLowerCase().includes(needle)) ??
-    doc.milestones.find((m) =>
-      `${m.number ?? ''} ${m.title}`.toLowerCase().includes(needle),
-    )
-  if (!milestone) return null
-  return (text.split('\n').slice(milestone.startLine, milestone.endLine) ?? [])
-    .join('\n')
-    .trim()
-}
-
 /** First milestone that still has pending leaves, for /pair:start without args. */
 export function currentMilestone(doc: WbsDoc): WbsMilestone | null {
   return doc.milestones.find((m) => !milestoneIsDone(m)) ?? null

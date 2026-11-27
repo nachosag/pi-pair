@@ -14,43 +14,26 @@ import {
   reviewHumanImplementedMessage,
 } from '../protocol.ts'
 import {
-  type WbsDoc,
-  type WbsLeaf,
-  type WbsMilestone,
-  findLeafById,
-  markLeafDone,
-  milestoneIsDone,
-  parseWbs,
-  pendingLeaves,
-} from '../wbs.ts'
-import { readWbs, requireConfig, writeWbs } from './setup.ts'
-
-function findActiveMilestone(
-  doc: WbsDoc,
-  state: PairSessionState,
-): WbsMilestone | null {
-  if (!state.milestone) return null
-  return doc.milestones.find((m) => m.title === state.milestone?.title) ?? null
-}
+  findActiveMilestoneFile,
+  findLeafByIdInFile,
+  markLeafDoneInMilestone,
+} from '../store.ts'
+import { type WbsDoc, type WbsLeaf, pendingLeaves } from '../wbs.ts'
+import { requireConfig } from './setup.ts'
 
 function resolveLeaf(
-  doc: WbsDoc,
-  milestone: WbsMilestone,
+  mf: { doc: WbsDoc },
   args: string,
   state: PairSessionState,
 ): WbsLeaf | null {
   const wanted = args.trim()
-  if (wanted) {
-    const found = findLeafById(doc, wanted)
-    return found && found.milestone.title === milestone.title
-      ? found.leaf
-      : null
-  }
+  if (wanted) return findLeafByIdInFile(mf, wanted)
   if (state.currentLeafId) {
-    const found = findLeafById(doc, state.currentLeafId)
-    if (found && found.milestone.title === milestone.title) return found.leaf
+    const found = findLeafByIdInFile(mf, state.currentLeafId)
+    if (found) return found
   }
-  return pendingLeaves(milestone)[0] ?? null
+  const milestone = mf.doc.milestones[0]
+  return milestone ? (pendingLeaves(milestone)[0] ?? null) : null
 }
 
 /** Commit per modo_commit (auto | manual | off). Returns a human-readable note. */
@@ -79,18 +62,15 @@ export function registerQualityCommands(
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const cfg = requireConfig(ctx)
       if (!cfg) return
-      const text = readWbs(ctx)
-      if (text === null) return
-      const doc = parseWbs(text)
-      const milestone = findActiveMilestone(doc, state)
-      if (!milestone) {
+      const mf = findActiveMilestoneFile(ctx.cwd, state.milestone)
+      if (!mf) {
         ctx.ui.notify(
           'No hay hito activo: abrí la sesión de hito con /pair:start.',
           'error',
         )
         return
       }
-      const leaf = resolveLeaf(doc, milestone, args, state)
+      const leaf = resolveLeaf(mf, args, state)
       if (!leaf || leaf.id === null) {
         ctx.ui.notify(
           'No pude resolver la hoja a revisar (pasale el ID: /pair:review t01).',
@@ -118,18 +98,16 @@ export function registerQualityCommands(
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const cfg = requireConfig(ctx)
       if (!cfg) return
-      const text = readWbs(ctx)
-      if (text === null) return
-      const doc = parseWbs(text)
-      const milestone = findActiveMilestone(doc, state)
-      if (!milestone) {
+      const mf = findActiveMilestoneFile(ctx.cwd, state.milestone)
+      if (!mf) {
         ctx.ui.notify(
           'No hay hito activo: abrí la sesión de hito con /pair:start.',
           'error',
         )
         return
       }
-      const leaf = resolveLeaf(doc, milestone, args, state)
+      const milestone = mf.doc.milestones[0]!
+      const leaf = resolveLeaf(mf, args, state)
       if (!leaf || leaf.id === null) {
         ctx.ui.notify(
           'No pude resolver la hoja a cerrar (pasale el ID: /pair:done t01).',
@@ -141,12 +119,15 @@ export function registerQualityCommands(
         ctx.ui.notify(`La hoja ${leaf.id} ya estaba completada.`, 'error')
         return
       }
-      const result = markLeafDone(text, leaf.id)
+      const result = markLeafDoneInMilestone(
+        ctx.cwd,
+        milestone.number ?? -1,
+        leaf.id,
+      )
       if (!result.ok) {
         ctx.ui.notify(result.error, 'error')
         return
       }
-      writeWbs(ctx, result.text)
       state.currentLeafId = null
       state.leafImplementer.delete(leaf.id)
       let note = ''
@@ -157,13 +138,7 @@ export function registerQualityCommands(
           cfg.config.modo_commit,
         )
       }
-      const updated = parseWbs(result.text)
-      const updatedMilestone = updated.milestones.find(
-        (m) => m.title === milestone.title,
-      )
-      const remaining = updatedMilestone
-        ? pendingLeaves(updatedMilestone).length
-        : 0
+      const remaining = pendingLeaves(milestone).length - 1
       const milestoneNote =
         remaining === 0
           ? ' El hito está completo: cerralo con /pair:milestone-close.'
@@ -181,19 +156,17 @@ export function registerQualityCommands(
     handler: async (_args: string, ctx: ExtensionCommandContext) => {
       const cfg = requireConfig(ctx)
       if (!cfg) return
-      const text = readWbs(ctx)
-      if (text === null) return
-      const doc = parseWbs(text)
-      const milestone = findActiveMilestone(doc, state)
-      if (!milestone) {
+      const mf = findActiveMilestoneFile(ctx.cwd, state.milestone)
+      if (!mf) {
         ctx.ui.notify(
           'No hay hito activo: abrí la sesión de hito con /pair:start.',
           'error',
         )
         return
       }
+      const milestone = mf.doc.milestones[0]!
       const pending = pendingLeaves(milestone)
-      if (!milestoneIsDone(milestone)) {
+      if (pending.length > 0) {
         ctx.ui.notify(
           `El hito "${milestone.title}" todavía tiene hojas pendientes: ${pending.map((l) => l.id).join(', ')}.`,
           'error',
@@ -212,7 +185,6 @@ export function registerQualityCommands(
         )
       }
       state.milestone = null
-      state.milestonePlanAgreed = false
       state.currentLeafId = null
       ctx.ui.notify(
         `Hito "${milestone.title}" cerrado. Verificá la integración con la IA antes de seguir.${note ? ` ${note}` : ''}`,
@@ -239,19 +211,15 @@ export function registerQualityCommands(
         disableNavigatorMode(pi, state.navigator)
         state.delegationArmed = true
         ctx.ui.notify(
-          'Delegación armada: edición habilitada. La próxima hoja (/pair:task) la implementa la IA y la revisión será tuya.',
+          'Edición habilitada para la hoja en curso: la IA la implementa y después la revisás vos (/pair:review).',
           'info',
         )
       } else if (mode === 'off') {
+        enableNavigatorMode(pi, state.navigator)
         state.delegationArmed = false
-        if (cfg.config.implementador === 'humano')
-          enableNavigatorMode(pi, state.navigator)
-        ctx.ui.notify('Delegación desarmada: volvé al modo navegador.', 'info')
+        ctx.ui.notify('Modo navegador restaurado.', 'info')
       } else {
-        ctx.ui.notify(
-          `Delegación: ${state.delegationArmed ? 'armada (IA implementa la próxima hoja)' : 'desarmada'}. Usá /pair:delegate on|off.`,
-          'info',
-        )
+        ctx.ui.notify('Formato: /pair:delegate on | off', 'error')
       }
     },
   })

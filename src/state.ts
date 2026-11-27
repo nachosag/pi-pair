@@ -15,8 +15,6 @@ export interface PairSessionState {
   currentLeafId: string | null
   /** Leaf id -> who implemented it, to pick the review direction. */
   leafImplementer: Map<string, Implementador>
-  /** Por_hito: whether the milestone-level plan was already agreed. */
-  milestonePlanAgreed: boolean
   /** /pair:delegate on armed the next leaf as IA-implemented. */
   delegationArmed: boolean
 }
@@ -27,7 +25,6 @@ export function createSessionState(): PairSessionState {
     milestone: null,
     currentLeafId: null,
     leafImplementer: new Map(),
-    milestonePlanAgreed: false,
     delegationArmed: false,
   }
 }

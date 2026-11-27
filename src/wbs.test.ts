@@ -6,7 +6,6 @@ import {
   findLeafById,
   markLeafDone,
   milestoneIsDone,
-  milestoneSlice,
   nextLeafId,
   parseWbs,
   pendingLeaves,
@@ -122,21 +121,6 @@ describe('addLeaf', () => {
 
   test('rejects unknown milestone numbers', () => {
     expect(addLeaf(SAMPLE, 9, 'x')).toMatchObject({ ok: false })
-  })
-})
-
-describe('milestoneSlice', () => {
-  test('returns only the selected milestone section', () => {
-    const slice = milestoneSlice(SAMPLE, '2')
-    expect(slice).toContain('Hito 2 — UI')
-    expect(slice).toContain('t04')
-    expect(slice).not.toContain('Hito 1 — Foundation')
-  })
-
-  test('selects by h-number and by title substring', () => {
-    expect(milestoneSlice(SAMPLE, 'h1')).toContain('Foundation')
-    expect(milestoneSlice(SAMPLE, 'foundation')).toContain('t01')
-    expect(milestoneSlice(SAMPLE, 'nope')).toBeNull()
   })
 })
 

@@ -2,32 +2,30 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 export type Implementador = 'humano' | 'ia'
-export type Granularidad = 'por_tarea' | 'por_hito'
 export type Frecuencia = 'por_tarea' | 'por_hito'
 export type ModoCommit = 'auto' | 'manual' | 'off'
 
 export interface PairConfig {
   implementador: Implementador
-  granularidad_planeamiento: Granularidad
   frecuencia_commit: Frecuencia
   modo_commit: ModoCommit
 }
 
 export const DEFAULT_CONFIG: PairConfig = {
   implementador: 'humano',
-  granularidad_planeamiento: 'por_tarea',
   frecuencia_commit: 'por_tarea',
   modo_commit: 'auto',
 }
 
-export const PAIR_DIR = 'pair'
+export const PAIR_DIR = '.pair'
 export const CONFIG_FILE = 'config.json'
-export const PRD_FILE = 'PRD.md'
-export const WBS_FILE = 'WBS.md'
+export const WBS_DIR = 'wbs'
+export const WBS_INDEX_FILE = 'index.md'
+export const PRD_DIR = 'prd'
+export const PRD_INDEX_FILE = 'index.md'
 
 const ALLOWED: Record<keyof PairConfig, readonly string[]> = {
   implementador: ['humano', 'ia'],
-  granularidad_planeamiento: ['por_tarea', 'por_hito'],
   frecuencia_commit: ['por_tarea', 'por_hito'],
   modo_commit: ['auto', 'manual', 'off'],
 }
@@ -38,12 +36,41 @@ export function configPath(root: string): string {
   return path.join(root, PAIR_DIR, CONFIG_FILE)
 }
 
-export function prdPath(root: string): string {
-  return path.join(root, PAIR_DIR, PRD_FILE)
+export function prdDirPath(root: string): string {
+  return path.join(root, PAIR_DIR, PRD_DIR)
 }
 
-export function wbsPath(root: string): string {
-  return path.join(root, PAIR_DIR, WBS_FILE)
+export function prdIndexPath(root: string): string {
+  return path.join(prdDirPath(root), PRD_INDEX_FILE)
+}
+
+export function wbsDirPath(root: string): string {
+  return path.join(root, PAIR_DIR, WBS_DIR)
+}
+
+export function wbsIndexPath(root: string): string {
+  return path.join(wbsDirPath(root), WBS_INDEX_FILE)
+}
+
+/** One file per milestone: .pair/wbs/hito-NN.md (number is 1-based). */
+export function milestoneFilePath(
+  root: string,
+  milestoneNumber: number,
+): string {
+  return path.join(
+    wbsDirPath(root),
+    `hito-${String(milestoneNumber).padStart(2, '0')}.md`,
+  )
+}
+
+export function wbsMilestoneFiles(root: string): string[] {
+  const dir = wbsDirPath(root)
+  if (!fs.existsSync(dir)) return []
+  return fs
+    .readdirSync(dir)
+    .filter((f) => /^hito-\d{2,}\.md$/u.test(f))
+    .toSorted()
+    .map((f) => path.join(dir, f))
 }
 
 function setKey<K extends keyof PairConfig>(
@@ -59,7 +86,7 @@ export type LoadResult =
   | { ok: false; errors: string[] }
 
 /**
- * Load pair/config.json. A missing file is not an error: the caller falls back
+ * Load .pair/config.json. A missing file is not an error: the caller falls back
  * to DEFAULT_CONFIG. A present-but-invalid file is an error so the human fixes
  * it instead of Pair silently running on guesses.
  */
@@ -74,11 +101,11 @@ export function loadConfig(root: string): LoadResult {
   } catch (error) {
     return {
       ok: false,
-      errors: [`pair/config.json no es JSON válido: ${String(error)}`],
+      errors: [`.pair/config.json no es JSON válido: ${String(error)}`],
     }
   }
   if (typeof raw !== 'object' || raw === null) {
-    return { ok: false, errors: ['pair/config.json debe ser un objeto'] }
+    return { ok: false, errors: ['.pair/config.json debe ser un objeto'] }
   }
   const record = raw as Record<string, unknown>
   const errors: string[] = []
