@@ -29,12 +29,12 @@ PRD como directorios.
 
 | ID  | Specs          | Route                                                                                                                                                                                | Commit         |
 | :-- | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------- |
-| T1  | S2             | Inline — `src/config.ts`: `PAIR_DIR='.pair'`, eliminar tipo/clave/default de `granularidad_planeamiento`, helpers de rutas para `wbs/`, `prd/`, `design/`                            | feat(config)   |
-| T2  | S3             | Inline — capa de almacenamiento WBS por archivos de hito + índice (`src/wbs.ts` rewrite + `src/wbs.test.ts`)                                                                         | feat(wbs)      |
-| T3  | S1,S2,S3,S4,S5 | Inline — `src/protocol.ts`: mensajes sin planeamiento, paths `.pair/`, fases 3/4, mensajes de diseño                                                                                 | feat(protocol) |
-| T4  | S1,S5          | Inline — `src/state.ts` (sacar `milestonePlanAgreed`), nuevo `src/commands/design.ts` (`/pair:design`), adaptar `milestone.ts`, `quality.ts`, `setup.ts` a la nueva capa WBS y paths | feat(commands) |
-| T5  | S1-S5          | Inline — `skills/pair/SKILL.md`, `README.md`, `scripts/smoke-sdk.ts`                                                                                                                 | feat(docs)     |
-| T6  | S1-S5          | Inline — verificación: `pnpm test`, smoke SDK, differential check de comandos hermanos                                                                                               | —              |
+| T1  | S2             | Inline — `src/config.ts`: `PAIR_DIR='.pair'`, eliminar tipo/clave/default de `granularidad_planeamiento`, helpers de rutas para `wbs/`, `prd/`, `design/`                            | cd178a0 |
+| T2  | S3             | Inline — capa de almacenamiento WBS por archivos de hito + índice (`src/wbs.ts` rewrite + `src/wbs.test.ts`)                                                                         | cd178a0 |
+| T3  | S1,S2,S3,S4,S5 | Inline — `src/protocol.ts`: mensajes sin planeamiento, paths `.pair/`, fases 3/4, mensajes de diseño                                                                                 | cd178a0 |
+| T4  | S1,S5          | Inline — `src/state.ts` (sacar `milestonePlanAgreed`), nuevo `src/commands/design.ts` (`/pair:design`), adaptar `milestone.ts`, `quality.ts`, `setup.ts` a la nueva capa WBS y paths | cd178a0 |
+| T5  | S1-S5          | Inline — `skills/pair/SKILL.md`, `README.md`, `scripts/smoke-sdk.ts`                                                                                                                 | cea602b, d77b232 |
+| T6  | S1-S5          | Inline — verificación: typecheck ✓, 22 tests ✓, oxlint ✓, oxfmt ✓; smoke-sdk NO DISPONIBLE (falla ambiental pre-existente, idéntica en HEAD~1: requiere llamada al modelo sin API key) | —              |
 
 ## Log
 
@@ -53,6 +53,11 @@ PRD como directorios.
   quede en el mismo archivo que el hito». Reescribe S5: la Nota de Diseño del
   Hito se guarda dentro de `.pair/wbs/hito-NN.md` (sección propia del archivo
   del hito), no en `.pair/design/`.
+- L4: Verificación: typecheck, 22 unit tests (wbs + store), oxlint y oxfmt en
+  verde. Smoke SDK indisponible por ambiente (falla igual en HEAD~1, no es
+  regresión): la sesión de smoke intenta una llamada al modelo real. El
+  differential de comandos hermanos no es ejecutable por la misma causa; el
+  comportamiento del parser quedó fijado por los tests existentes sin cambios.
 
 Decisiones técnicas del agente (no requieren nuevo S#): archivos de hito como
 `.pair/wbs/hito-NN.md` con la misma envoltura mínima (`## Hito N —` + checklist
