@@ -25,43 +25,49 @@ pi install /ruta/a/pi-pair
    el humano escribe y la IA valida; con `/pair:prd delegar` se invierte.
 2. **Fase 2 — WBS** (`/pair:wbs`): desglose en hitos y tareas atómicas con
    validación de invariantes (jerarquía, hojas ejecutables, autoexplicación).
-3. **Fase 3 — Implementación** (`/pair:start`, `/pair:task`, `/pair:review`,
-   `/pair:done`): una sesión nueva por hito; la IA carga solo el hito actual.
-   Con `implementador=humano`, el harness desactiva las herramientas de edición
-   (modo navegador con bloqueo real, no promesas del prompt).
-4. **Gestión de cambios** (`/pair:change menor|mayor`): tareas en caliente o
+3. **Fase 3 — Diseño técnico** (`/pair:design [hito]`, opcional en hitos
+   triviales): resuelve contratos, casos borde y fronteras antes de programar;
+   `/pair:design save <nota>` persiste la Nota de Diseño dentro del archivo del
+   hito.
+4. **Fase 4 — Implementación** (`/pair:start`, `/pair:task`, `/pair:review`,
+   `/pair:done`): una sesión nueva por hito; la IA carga el hito actual, su
+   Nota de Diseño y la config. Con `implementador=humano`, el harness desactiva
+   las herramientas de edición (modo navegador con bloqueo real, no promesas
+   del prompt).
+5. **Gestión de cambios** (`/pair:change menor|mayor`): tareas en caliente o
    mini-iteración de alcance.
 
 ## Estado en el repo
 
 ```
-pair/
-├── config.json   # implementador, granularidad_planeamiento, frecuencia_commit, modo_commit
-├── PRD.md        # fuente de verdad, se consulta bajo demanda
-└── WBS.md        # hitos y hojas con estado; único estado entre sesiones
+.pair/
+├── config.json   # implementador, frecuencia_commit, modo_commit
+├── prd/          # un archivo por sección + index.md (fuente de verdad, bajo demanda)
+└── wbs/          # un hito-NN.md por hito + index.md; único estado entre sesiones
+    └── hito-01.md  # '## Hito 1 — ...', hojas tNN y su sección '## Diseño'
 ```
 
 ## Comandos
 
-| Comando                          | Qué hace                                                    |
-| -------------------------------- | ----------------------------------------------------------- |
-| `/pair:config [clave=valor ...]` | Lee o setea la configuración                                |
-| `/pair:prd [delegar]`            | Fase 1: acotamiento y validación cruzada del PRD            |
-| `/pair:wbs`                      | Fase 2: desglose y validación de invariantes                |
-| `/pair:start [hito]`             | Fase 3: hidrata la sesión con el hito actual (PRD excluido) |
-| `/pair:task [id]`                | Planeamiento y hoja en curso según granularidad             |
-| `/pair:review [id]`              | Puerta de calidad; la lente depende de quién implementó     |
-| `/pair:done [id]`                | Marca la hoja completada y commitea según config            |
-| `/pair:milestone-close`          | Verificación de integración y commit por_hito               |
-| `/pair:delegate on\|off`         | Delegación puntual de una hoja a la IA                      |
-| `/pair:change menor\|mayor`      | Cambios en caliente o de alcance                            |
+| Comando                          | Qué hace                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| `/pair:config [clave=valor ...]` | Lee o setea la configuración                                             |
+| `/pair:prd [delegar]`            | Fase 1: acotamiento y validación cruzada del PRD                         |
+| `/pair:wbs`                      | Fase 2: desglose y validación de invariantes                             |
+| `/pair:design [hito]`            | Fase 3: diseño del hito; `save <nota>` guarda la Nota de Diseño          |
+| `/pair:start [hito]`             | Fase 4: hidrata la sesión con el hito y su Nota de Diseño (PRD excluido) |
+| `/pair:task [id]`                | Hoja en curso a implementar                                              |
+| `/pair:review [id]`              | Puerta de calidad; la lente depende de quién implementó                  |
+| `/pair:done [id]`                | Marca la hoja completada y commitea según config                         |
+| `/pair:milestone-close`          | Verificación de integración y commit por_hito                            |
+| `/pair:delegate on\|off`         | Delegación puntual de una hoja a la IA                                   |
+| `/pair:change menor\|mayor`      | Cambios en caliente o de alcance                                         |
 
 ## Configuración
 
 ```json
 {
   "implementador": "humano",
-  "granularidad_planeamiento": "por_tarea",
   "frecuencia_commit": "por_tarea",
   "modo_commit": "auto"
 }

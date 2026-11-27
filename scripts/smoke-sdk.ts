@@ -6,7 +6,7 @@
  *
  * - /pair:start with implementador=humano removes the edit tool (hard block)
  * - /pair:delegate on restores editing, off re-blocks
- * - /pair:done marks the leaf done in pair/WBS.md
+ * - /pair:done marks the leaf done in .pair/wbs/hito-01.md
  * - /pair:change menor appends a new leaf with the next id
  */
 import {
@@ -42,12 +42,12 @@ function check(name: string, ok: boolean, detail = ''): void {
 }
 
 try {
-  fs.mkdirSync(path.join(cwd, 'pair'), { recursive: true })
+  fs.mkdirSync(path.join(cwd, '.pair', 'wbs'), { recursive: true })
   fs.writeFileSync(
-    path.join(cwd, 'pair', 'WBS.md'),
-    '# WBS — Smoke\n\n## Hito 1 — Base\n\n- [ ] t01 — Sembrar repo\n- [ ] t02 — CI\n',
+    path.join(cwd, '.pair', 'wbs', 'hito-01.md'),
+    '## Hito 1 — Base\n\n- [ ] t01 — Sembrar repo\n- [ ] t02 — CI\n',
   )
-  fs.writeFileSync(path.join(cwd, 'pair', 'config.json'), '{}\n')
+  fs.writeFileSync(path.join(cwd, '.pair', 'config.json'), '{}\n')
 
   await session.prompt('/pair:start 1')
   check(
@@ -68,14 +68,20 @@ try {
   )
 
   await session.prompt('/pair:done t01')
-  const wbs = fs.readFileSync(path.join(cwd, 'pair', 'WBS.md'), 'utf8')
+  const wbs = fs.readFileSync(
+    path.join(cwd, '.pair', 'wbs', 'hito-01.md'),
+    'utf8',
+  )
   check('/pair:done marks t01 done in the WBS', wbs.includes('- [x] t01'))
   check('/pair:done leaves t02 pending', wbs.includes('- [ ] t02'))
 
   await session.prompt(
     '/pair:change menor Tarea nueva :: detalle libre de la hoja',
   )
-  const wbs2 = fs.readFileSync(path.join(cwd, 'pair', 'WBS.md'), 'utf8')
+  const wbs2 = fs.readFileSync(
+    path.join(cwd, '.pair', 'wbs', 'hito-01.md'),
+    'utf8',
+  )
   check(
     '/pair:change menor appends t03',
     wbs2.includes('- [ ] t03 — Tarea nueva'),
