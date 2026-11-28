@@ -27,14 +27,14 @@ PRD como directorios.
 
 ## Tasks
 
-| ID  | Specs          | Route                                                                                                                                                                                | Commit         |
-| :-- | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------- |
-| T1  | S2             | Inline — `src/config.ts`: `PAIR_DIR='.pair'`, eliminar tipo/clave/default de `granularidad_planeamiento`, helpers de rutas para `wbs/`, `prd/`, `design/`                            | cd178a0 |
-| T2  | S3             | Inline — capa de almacenamiento WBS por archivos de hito + índice (`src/wbs.ts` rewrite + `src/wbs.test.ts`)                                                                         | cd178a0 |
-| T3  | S1,S2,S3,S4,S5 | Inline — `src/protocol.ts`: mensajes sin planeamiento, paths `.pair/`, fases 3/4, mensajes de diseño                                                                                 | cd178a0 |
-| T4  | S1,S5          | Inline — `src/state.ts` (sacar `milestonePlanAgreed`), nuevo `src/commands/design.ts` (`/pair:design`), adaptar `milestone.ts`, `quality.ts`, `setup.ts` a la nueva capa WBS y paths | cd178a0 |
-| T5  | S1-S5          | Inline — `skills/pair/SKILL.md`, `README.md`, `scripts/smoke-sdk.ts`                                                                                                                 | cea602b, d77b232 |
-| T6  | S1-S5          | Inline — verificación: typecheck ✓, 22 tests ✓, oxlint ✓, oxfmt ✓; smoke-sdk NO DISPONIBLE (falla ambiental pre-existente, idéntica en HEAD~1: requiere llamada al modelo sin API key) | —              |
+| ID  | Specs          | Route                                                                                                                                                                                  | Commit           |
+| :-- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------- |
+| T1  | S2             | Inline — `src/config.ts`: `PAIR_DIR='.pair'`, eliminar tipo/clave/default de `granularidad_planeamiento`, helpers de rutas para `wbs/`, `prd/`, `design/`                              | cd178a0          |
+| T2  | S3             | Inline — capa de almacenamiento WBS por archivos de hito + índice (`src/wbs.ts` rewrite + `src/wbs.test.ts`)                                                                           | cd178a0          |
+| T3  | S1,S2,S3,S4,S5 | Inline — `src/protocol.ts`: mensajes sin planeamiento, paths `.pair/`, fases 3/4, mensajes de diseño                                                                                   | cd178a0          |
+| T4  | S1,S5          | Inline — `src/state.ts` (sacar `milestonePlanAgreed`), nuevo `src/commands/design.ts` (`/pair:design`), adaptar `milestone.ts`, `quality.ts`, `setup.ts` a la nueva capa WBS y paths   | cd178a0          |
+| T5  | S1-S5          | Inline — `skills/pair/SKILL.md`, `README.md`, `scripts/smoke-sdk.ts`                                                                                                                   | cea602b, d77b232 |
+| T6  | S1-S5          | Inline — verificación: typecheck ✓, 22 tests ✓, oxlint ✓, oxfmt ✓; smoke-sdk NO DISPONIBLE (falla ambiental pre-existente, idéntica en HEAD~1: requiere llamada al modelo sin API key) | —                |
 
 ## Log
 
@@ -58,6 +58,13 @@ PRD como directorios.
   regresión): la sesión de smoke intenta una llamada al modelo real. El
   differential de comandos hermanos no es ejecutable por la misma causa; el
   comportamiento del parser quedó fijado por los tests existentes sin cambios.
+- L5: Review nativo (linaje review-ff1517acf34cbe23): 3 lentes + refuter
+  completados; 8 hallazgos introduced (4 clústeres) confirmados en
+  correction_required. El capture del correction-plan rechaza el binding
+  vigente reofrecido por STATUS (posible defecto del provider; el humano
+  eligió no reportarlo). Corrección aplicada como trabajo ordinario:
+  commit fe4e9c5 (selector de /pair:design vinculante + estado, delegate
+  off/off-sin-args según implementador, saveDesignNote rechaza '##').
 
 Decisiones técnicas del agente (no requieren nuevo S#): archivos de hito como
 `.pair/wbs/hito-NN.md` con la misma envoltura mínima (`## Hito N —` + checklist
