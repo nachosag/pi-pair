@@ -65,6 +65,14 @@ PRD como directorios.
   eligió no reportarlo). Corrección aplicada como trabajo ordinario:
   commit fe4e9c5 (selector de /pair:design vinculante + estado, delegate
   off/off-sin-args según implementador, saveDesignNote rechaza '##').
+- L6: Segundo linaje completo (review-fb57f411f3918773, 2 lentes) cerró
+  **approved** y acknowledge quemado (authority burned). 7 hallazgos advisory
+  no bloqueantes pendientes como trabajo futuro: SKILL.md duplica la entrada
+  WBS y desalinea la numeración de fases (R2-001/R3-001); hidratación duplica
+  la nota de diseño (R2-002); /pair:delegate sin args no aclara modo ia
+  (R2-003); validación oculta si todos los hitos están malformados
+  (R2-004/R3-002); /pair:done falla con hito sin número en el heading
+  (R3-003).
 
 Decisiones técnicas del agente (no requieren nuevo S#): archivos de hito como
 `.pair/wbs/hito-NN.md` con la misma envoltura mínima (`## Hito N —` + checklist
