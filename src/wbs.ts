@@ -34,6 +34,7 @@ export interface WbsDoc {
 }
 
 const MILESTONE_HEADING = /^##\s+Hito\b(.*)$/u
+const DESIGN_HEADING = /^##\s+Diseño\b/u
 const LEAF_ITEM = /^(\s*)-\s*\[([ xX])\]\s*(.*)$/u
 
 function parseLeaf(rest: string, lineIndex: number, done: boolean): WbsLeaf {
@@ -55,9 +56,20 @@ export function parseWbs(text: string): WbsDoc {
   const milestones: WbsMilestone[] = []
   let idlessLeaves = 0
   let current: WbsMilestone | null = null
+  // The milestone design note (## Diseño) lives inside the milestone file but
+  // is free text: checklist syntax inside it is NOT WBS state.
+  let inDesign = false
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? ''
+    if (DESIGN_HEADING.test(line)) {
+      inDesign = true
+      continue
+    }
+    if (inDesign) {
+      if (/^##\s+/u.test(line)) inDesign = false
+      else continue
+    }
     const heading = line.match(MILESTONE_HEADING)
     if (heading) {
       if (current) current.endLine = i

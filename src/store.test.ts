@@ -176,6 +176,32 @@ describe('design note lives inside the milestone file', () => {
     expect(text).not.toContain('## Contratos')
   })
 
+  test('el checklist dentro de la nota no se parsea como tareas de la WBS', () => {
+    const root = tmpRoot()
+    seedWbs(root)
+    saveDesignNote(root, 1, 'Ideas sueltas:\n\n- [ ] fake — tarea inyectada')
+    const { files } = readMilestoneFiles(root)
+    const leaves = files[0]!.doc.milestones[0]!.leaves
+    expect(leaves.map((l) => l.title)).not.toContain('fake — tarea inyectada')
+    expect(leaves).toHaveLength(2)
+  })
+
+  test('agregar una hoja tras guardar nota no la pone dentro de ## Diseño', () => {
+    const root = tmpRoot()
+    seedWbs(root)
+    // Nota con checklist inyectado: antes hacía que addLeaf insertara
+    // debajo de ## Diseño y el próximo save borrara la hoja.
+    saveDesignNote(root, 1, 'Ideas:\n\n- [ ] fake — tarea inyectada')
+    addLeafToMilestone(root, 1, 'Hoja nueva')
+    saveDesignNote(root, 1, 'Nota v2')
+    const text = fs.readFileSync(
+      path.join(root, '.pair', 'wbs', 'hito-01.md'),
+      'utf8',
+    )
+    expect(text).toContain('- [ ] t03 — Hoja nueva')
+    expect(text).toContain('Nota v2')
+  })
+
   test('una segunda nota reemplaza la anterior sin duplicar', () => {
     const root = tmpRoot()
     seedWbs(root)
