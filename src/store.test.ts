@@ -163,6 +163,19 @@ describe('design note lives inside the milestone file', () => {
     expect(readDesignNote(files[0]!)).toBe('Contratos: `parseWbs(text)`.')
   })
 
+  test('rechaza notas con headings de nivel 2 (romperían la sección ## Diseño)', () => {
+    const root = tmpRoot()
+    seedWbs(root)
+    const result = saveDesignNote(root, 1, '## Contratos\n\n- `parseWbs(text)`')
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toContain('##')
+    const text = fs.readFileSync(
+      path.join(root, '.pair', 'wbs', 'hito-01.md'),
+      'utf8',
+    )
+    expect(text).not.toContain('## Contratos')
+  })
+
   test('una segunda nota reemplaza la anterior sin duplicar', () => {
     const root = tmpRoot()
     seedWbs(root)

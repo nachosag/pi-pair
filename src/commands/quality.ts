@@ -215,11 +215,24 @@ export function registerQualityCommands(
           'info',
         )
       } else if (mode === 'off') {
-        enableNavigatorMode(pi, state.navigator)
         state.delegationArmed = false
-        ctx.ui.notify('Modo navegador restaurado.', 'info')
+        if (cfg.config.implementador === 'humano') {
+          enableNavigatorMode(pi, state.navigator)
+          ctx.ui.notify('Modo navegador restaurado.', 'info')
+        } else {
+          ctx.ui.notify(
+            'Delegación desarmada (implementador=ia: la IA sigue con edición habilitada).',
+            'info',
+          )
+        }
       } else {
-        ctx.ui.notify('Formato: /pair:delegate on | off', 'error')
+        const status = state.delegationArmed
+          ? 'armada: la próxima hoja la implementa la IA y la revisás vos'
+          : 'no armada'
+        ctx.ui.notify(
+          `Delegación ${status}. Formato: /pair:delegate on | off`,
+          'info',
+        )
       }
     },
   })

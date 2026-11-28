@@ -31,10 +31,24 @@ export function registerDesignCommand(
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const cfg = requireConfig(ctx)
       if (!cfg) return
-      const [verb, ...rest] = args.trim().split(/\s+/)
-      const selector = verb === 'save' ? '' : verb
+      const tokens = args.trim().split(/\s+/).filter(Boolean)
+      const isSave = tokens[0] === 'save'
+      // save: the note is everything after 'save'; the target milestone comes
+      // from the session state (committed by a prior /pair:design hydrate).
+      const hydrateSelector = isSave ? '' : (tokens[0] ?? '')
+      const note = isSave ? tokens.slice(1).join(' ').trim() : ''
+      const resolved = hydrateSelector
+        ? findMilestoneFile(ctx.cwd, hydrateSelector)
+        : null
+      if (hydrateSelector && !resolved) {
+        ctx.ui.notify(
+          `No encontré el hito "${hydrateSelector}": pasame número o título (ej. /pair:design 2).`,
+          'error',
+        )
+        return
+      }
       const mf =
-        (selector ? findMilestoneFile(ctx.cwd, selector) : null) ??
+        resolved ??
         findActiveMilestoneFile(ctx.cwd, state.milestone) ??
         currentMilestoneFile(ctx.cwd)
       if (!mf) {
@@ -44,9 +58,10 @@ export function registerDesignCommand(
         )
         return
       }
+      // Bind the selection to the session so a following save targets it.
+      state.milestone = { number: mf.number, title: mf.title }
       const milestone = mf.doc.milestones[0]!
-      if (verb === 'save') {
-        const note = rest.join(' ').trim()
+      if (isSave) {
         if (note === '') {
           ctx.ui.notify(
             'Formato: /pair:design save <nota de diseño>. La nota queda como sección ## Diseño dentro del archivo del hito.',

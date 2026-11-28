@@ -214,6 +214,13 @@ export function saveDesignNote(
   )
   if (!mf)
     return { ok: false, error: `No encontré el Hito ${milestoneNumber}.` }
+  if (note.split('\n').some((l) => /^##\s/u.test(l.trim()))) {
+    return {
+      ok: false,
+      error:
+        'La nota no puede contener headings de nivel 2 (##): romperían la sección ## Diseño del hito. Usá ### o texto plano.',
+    }
+  }
   const lines = mf.text.split('\n')
   const headingAt = lines.findIndex((l) => DESIGN_HEADING.test(l))
   const section = ['## Diseño', '', ...note.trim().split('\n'), '']
