@@ -13,6 +13,7 @@ import {
   readDesignNote,
   saveDesignNote,
 } from '../store.ts'
+import { stripDesignSection } from '../wbs.ts'
 import { requireConfig } from './setup.ts'
 
 /**
@@ -80,7 +81,7 @@ export function registerDesignCommand(
       pi.sendUserMessage(
         designPhaseMessage({
           milestoneTitle: mf.title,
-          slice: mf.text.trim(),
+          slice: stripDesignSection(mf.text),
           designNote: readDesignNote(mf),
         }),
       )

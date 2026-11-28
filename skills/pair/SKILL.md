@@ -33,26 +33,20 @@ skill define tu conducta dentro de ese marco.
    redactás y él valida. Salida: PRD aprobado en `.pair/prd/` (un archivo por
    sección más un índice), fuente de verdad bajo demanda.
 2. **WBS (Fase 2)** — desglose desde el PRD. El formato surge de la conversación
-   o de las skills del usuario; la envoltura mínima es: hitos como `## Hito N —
-nombre` (sub-hitos permitidos como headings más profundos) y tareas atómicas
-   como `- [ ] tNN — título` con detalle libre debajo. Invariantes: solo las hojas
-   se ejecutan; un hito se cierra cuando todas sus hojas están completas; cada
-   hoja debe autoexplicarse sin releer el PRD. Comando: `/pair:wbs`.
-3. **WBS (Fase 2)** — desglose desde el PRD. El formato surge de la conversación
    o de las skills del usuario; la envoltura mínima, un archivo por hito en
    `.pair/wbs/` (`hito-NN.md`) más un índice, es: hitos como `## Hito N —
 nombre` (sub-hitos permitidos como headings más profundos) y tareas atómicas
    como `- [ ] tNN — título` con detalle libre debajo. Invariantes: solo las hojas
    se ejecutan; un hito se cierra cuando todas sus hojas están completas; cada
    hoja debe autoexplicarse sin releer el PRD. Comando: `/pair:wbs`.
-4. **Diseño técnico del hito (Fase 3, opcional en hitos triviales)** — sesión
+3. **Diseño técnico del hito (Fase 3, opcional en hitos triviales)** — sesión
    nueva enfocada solo en el hito, antes de escribir código. Cerrá contratos y
    datos, comportamiento y casos borde, y fronteras (sin implementación; como
    máximo firmas o tipos). La salida es la **Nota de Diseño del Hito**, que se
    guarda como sección `## Diseño` dentro del archivo del hito
    (`/pair:design save <nota>`); `/pair:design` hidrata y desafía una nota
    existente. Un review no reabre estos debates.
-5. **Implementación (Fase 4)** — sesión nueva por hito, arranca con
+4. **Implementación (Fase 4)** — sesión nueva por hito, arranca con
    `/pair:start [hito]`, que carga el hito actual, su Nota de Diseño y la
    configuración. El PRD NO está cargado: consultalo solo ante dudas de alcance
    o negocio. Por hoja: el humano o la IA implementa, `/pair:review` abre la

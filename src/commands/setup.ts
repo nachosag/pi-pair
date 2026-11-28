@@ -100,23 +100,32 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
       const hasPrd = prdExists(ctx.cwd)
       pi.setSessionName('Pair — WBS')
       const { files, issues } = readMilestoneFiles(ctx.cwd)
-      if (files.length > 0) {
-        const leaves = files.flatMap((f) =>
-          f.doc.milestones.flatMap((m) => m.leaves),
-        )
-        const pending = leaves.filter((l) => !l.done).length
+      if (files.length === 0) {
         const summary =
-          issues.length === 0
-            ? `WBS válida: ${files.length} hitos, ${leaves.length} hojas (${pending} pendientes) en .pair/wbs/.`
-            : issues.map((i) => `[${i.kind}] ${i.message}`).join('\n')
-        const hasErrors = issues.some((i) => i.kind === 'error')
-        if (hasErrors) ctx.ui.notify(summary, 'error')
+          issues.length > 0
+            ? issues.map((i) => `[${i.kind}] ${i.message}`).join('\n')
+            : 'No encuentro hitos en .pair/wbs/.'
+        if (issues.some((i) => i.kind === 'error')) {
+          ctx.ui.notify(summary, 'error')
+        }
         pi.sendUserMessage(
           `${wbsPhaseMessage(hasPrd)}\n\nValidación de la WBS actual (.pair/wbs/):\n${summary}`,
         )
-      } else {
-        pi.sendUserMessage(wbsPhaseMessage(hasPrd))
+        return
       }
+      const leaves = files.flatMap((f) =>
+        f.doc.milestones.flatMap((m) => m.leaves),
+      )
+      const pending = leaves.filter((l) => !l.done).length
+      const summary =
+        issues.length === 0
+          ? `WBS válida: ${files.length} hitos, ${leaves.length} hojas (${pending} pendientes) en .pair/wbs/.`
+          : issues.map((i) => `[${i.kind}] ${i.message}`).join('\n')
+      const hasErrors = issues.some((i) => i.kind === 'error')
+      if (hasErrors) ctx.ui.notify(summary, 'error')
+      pi.sendUserMessage(
+        `${wbsPhaseMessage(hasPrd)}\n\nValidación de la WBS actual (.pair/wbs/):\n${summary}`,
+      )
     },
   })
 }

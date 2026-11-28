@@ -101,6 +101,30 @@ export function parseWbs(text: string): WbsDoc {
   return { milestones, idlessLeaves }
 }
 
+/**
+ * Milestone text without the `## Diseño` section (the note is passed
+ * separately, so including it in the slice would duplicate it).
+ */
+export function stripDesignSection(text: string): string {
+  const kept: string[] = []
+  let inDesign = false
+  for (const line of text.split('\n')) {
+    if (DESIGN_HEADING.test(line)) {
+      inDesign = true
+      continue
+    }
+    if (inDesign) {
+      if (/^##\s+/u.test(line)) inDesign = false
+      else continue
+    }
+    kept.push(line)
+  }
+  return kept
+    .join('\n')
+    .replace(/\n{3,}$/u, '\n')
+    .trim()
+}
+
 export function validateWbs(doc: WbsDoc): WbsIssue[] {
   const issues: WbsIssue[] = []
   if (doc.milestones.length === 0) {

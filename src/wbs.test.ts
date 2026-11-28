@@ -9,6 +9,7 @@ import {
   nextLeafId,
   parseWbs,
   pendingLeaves,
+  stripDesignSection,
   validateWbs,
 } from './wbs.ts'
 
@@ -140,5 +141,37 @@ describe('currentMilestone and nextLeafId', () => {
   test('nextLeafId is zero-padded and above the max', () => {
     expect(nextLeafId(SAMPLE)).toBe('t05')
     expect(nextLeafId('no leaves here')).toBe('t01')
+  })
+})
+
+describe('stripDesignSection', () => {
+  test('removes the ## Diseño section and keeps the rest', () => {
+    const text = [
+      '## Hito 1 — X',
+      '',
+      '- [ ] t01 — a',
+      '',
+      '## Diseño',
+      '',
+      'Contratos cerrados.',
+      '',
+      '- [ ] fake — inyectada',
+      '',
+      '## Hito 2 — Y',
+      '',
+      '- [ ] t02 — b',
+      '',
+      '## Diseño',
+      '',
+      'Otra nota al final.',
+    ].join('\n')
+    const stripped = stripDesignSection(text)
+    expect(stripped).not.toContain('## Diseño')
+    expect(stripped).not.toContain('Contratos cerrados.')
+    expect(stripped).not.toContain('fake — inyectada')
+    expect(stripped).not.toContain('Otra nota al final.')
+    expect(stripped).toContain('- [ ] t01 — a')
+    expect(stripped).toContain('## Hito 2 — Y')
+    expect(stripped).toContain('- [ ] t02 — b')
   })
 })

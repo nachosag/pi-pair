@@ -121,7 +121,7 @@ export function registerQualityCommands(
       }
       const result = markLeafDoneInMilestone(
         ctx.cwd,
-        milestone.number ?? -1,
+        mf.number ?? milestone.number ?? -1,
         leaf.id,
       )
       if (!result.ok) {
@@ -226,9 +226,12 @@ export function registerQualityCommands(
           )
         }
       } else {
+        const iaMode = cfg.config.implementador === 'ia'
         const status = state.delegationArmed
           ? 'armada: la próxima hoja la implementa la IA y la revisás vos'
-          : 'no armada'
+          : iaMode
+            ? 'no armada (implementador=ia: la IA ya implementa cada hoja con edición habilitada)'
+            : 'no armada'
         ctx.ui.notify(
           `Delegación ${status}. Formato: /pair:delegate on | off`,
           'info',

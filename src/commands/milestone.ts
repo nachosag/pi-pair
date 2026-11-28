@@ -27,6 +27,7 @@ import {
   findLeafById,
   leafDetail,
   pendingLeaves,
+  stripDesignSection,
 } from '../wbs.ts'
 import { requireConfig } from './setup.ts'
 
@@ -57,8 +58,12 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
       if (!cfg) return
       const { files, issues } = readMilestoneFiles(ctx.cwd)
       if (files.length === 0) {
+        const detail =
+          issues.length > 0
+            ? `:\n${issues.map((i) => `[${i.kind}] ${i.message}`).join('\n')}`
+            : '. Corré /pair:wbs primero (Fase 2).'
         ctx.ui.notify(
-          'No encuentro hitos en .pair/wbs/. Corré /pair:wbs primero (Fase 2).',
+          `No encontré hitos utilizables en .pair/wbs/${detail}`,
           'error',
         )
         return
@@ -110,7 +115,7 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
         hydrationMessage({
           config: cfg.config,
           milestoneTitle: mf.title,
-          slice: mf.text.trim(),
+          slice: stripDesignSection(mf.text),
           pendingCount: pendingLeaves(milestone).length,
           navigatorActive,
           designNote: readDesignNote(mf),
