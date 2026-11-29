@@ -4,6 +4,7 @@ import { registerDesignCommand } from './commands/design.ts'
 import { registerMilestoneCommands } from './commands/milestone.ts'
 import { registerQualityCommands } from './commands/quality.ts'
 import { registerSetupCommands } from './commands/setup.ts'
+import { registerStepCommands } from './commands/step.ts'
 import { wbsMilestoneFiles } from './config.ts'
 import { createSessionState } from './state.ts'
 
@@ -34,6 +35,7 @@ export default function pairExtension(pi: ExtensionAPI): void {
 
   registerSetupCommands(pi)
   registerMilestoneCommands(pi, state)
+  registerStepCommands(pi, state)
   registerDesignCommand(pi, state)
   registerQualityCommands(pi, state)
 }

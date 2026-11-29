@@ -69,7 +69,17 @@ nombre` (sub-hitos permitidos como headings más profundos) y tareas atómicas
    arranca con `/pair:start [hito]`, que carga el hito actual, su Nota de Diseño
    si existe, la hoja de esta sesión y la
    configuración. El PRD NO está cargado: consultalo solo ante dudas de alcance
-   o negocio. Por hoja: el humano o la IA implementa, `/pair:review` abre la
+   o negocio.
+
+   **Pasos:** con `implementador=humano` la hoja no se ataca de una. Se entrega
+   **un paso por vez** con la tool `pair_step` — tarea, mecanismo, archivos,
+   condición de terminado y herramientas candidatas — y el humano trabaja ese
+   paso hasta verificarlo. `/pair:step` pide el próximo; `/pair:step done`
+   verifica el anterior antes de seguir. Un paso no se persiste y no es una
+   hoja: si un paso necesita su propio review y commit, era una hoja
+   (`/pair:change menor`).
+
+   Por hoja: el humano o la IA implementa, `/pair:review` abre la
    puerta de calidad (verificá cumplimiento exacto, lógica, bugs, compilación
    sin errores ni warnings y adherencia a la Nota de Diseño cuando existe) y
    `/pair:done` marca la hoja completada y commitea según configuración. Con
