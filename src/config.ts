@@ -4,17 +4,20 @@ import path from 'node:path'
 export type Implementador = 'humano' | 'ia'
 export type Frecuencia = 'por_tarea' | 'por_hito'
 export type ModoCommit = 'auto' | 'manual' | 'off'
+export type Sesion = 'por_hito' | 'por_tarea'
 
 export interface PairConfig {
   implementador: Implementador
   frecuencia_commit: Frecuencia
   modo_commit: ModoCommit
+  sesion: Sesion
 }
 
 export const DEFAULT_CONFIG: PairConfig = {
   implementador: 'humano',
   frecuencia_commit: 'por_tarea',
   modo_commit: 'auto',
+  sesion: 'por_hito',
 }
 
 export const PAIR_DIR = '.pair'
@@ -28,6 +31,7 @@ const ALLOWED: Record<keyof PairConfig, readonly string[]> = {
   implementador: ['humano', 'ia'],
   frecuencia_commit: ['por_tarea', 'por_hito'],
   modo_commit: ['auto', 'manual', 'off'],
+  sesion: ['por_hito', 'por_tarea'],
 }
 
 const CONFIG_KEYS = Object.keys(ALLOWED) as (keyof PairConfig)[]

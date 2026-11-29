@@ -142,7 +142,9 @@ export function registerQualityCommands(
       const milestoneNote =
         remaining === 0
           ? ' El hito está completo: cerralo con /pair:milestone-close.'
-          : ` Hojas pendientes del hito: ${remaining}.`
+          : cfg.config.sesion === 'por_tarea'
+            ? ' Cerrá esta sesión: la hoja siguiente va en una conversación nueva con /pair:start.'
+            : ` Hojas pendientes del hito: ${remaining}.`
       ctx.ui.notify(
         `${leaf.id} completada en la WBS.${milestoneNote}${note ? ` ${note}` : ''}`,
         'info',

@@ -98,7 +98,7 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
         ctx.ui.notify(
           selector
             ? `No encontré el hito "${selector}".`
-            : 'No quedan hitos pendientes en la WBS 🎉',
+            : 'No hay ningún hito pendiente desglosado. La WBS es incremental: corré /pair:wbs en una sesión nueva (Fase 2) para desglosar el próximo, y después /pair:start.',
           'error',
         )
         return
@@ -109,6 +109,15 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
       state.currentLeafId = null
       state.leafImplementer = new Map()
       const navigatorActive = cfg.config.implementador === 'humano'
+      const nextLeaf = pendingLeaves(milestone)[0] ?? null
+      const sessionLeaf =
+        cfg.config.sesion === 'por_tarea' && nextLeaf && nextLeaf.id
+          ? {
+              id: nextLeaf.id,
+              title: nextLeaf.title,
+              detail: leafDetail(mf.text, nextLeaf.lineIndex),
+            }
+          : null
       if (navigatorActive) enableNavigatorMode(pi, state.navigator)
       pi.setSessionName(`Pair — Hito: ${mf.title}`)
       pi.sendUserMessage(
@@ -119,6 +128,7 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
           pendingCount: pendingLeaves(milestone).length,
           navigatorActive,
           designNote: readDesignNote(mf),
+          sessionLeaf,
         }),
       )
       ctx.ui.notify(

@@ -137,7 +137,7 @@ export function validateWbs(doc: WbsDoc): WbsIssue[] {
     if (m.leaves.length === 0) {
       issues.push({
         kind: 'error',
-        message: `El hito "${m.title}" no tiene tareas atómicas (hojas). Un hito solo se cierra cuando todas sus hojas están completas, así que necesita al menos una.`,
+        message: `El hito "${m.title}" no tiene tareas atómicas (hojas). Un hito solo se cierra cuando todas sus hojas están completas, así que necesita al menos una: la WBS es incremental, así que creá el archivo del hito recién cuando lo desgloses.`,
       })
     }
     for (const leaf of m.leaves) {

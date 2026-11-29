@@ -23,15 +23,18 @@ pi install /ruta/a/pi-pair
 
 1. **Fase 1 — PRD** (`/pair:prd`): sesión dedicada al acotamiento. Por defecto
    el humano escribe y la IA valida; con `/pair:prd delegar` se invierte.
-2. **Fase 2 — WBS** (`/pair:wbs`): desglose en hitos y tareas atómicas con
-   validación de invariantes (jerarquía, hojas ejecutables, autoexplicación).
-3. **Fase 3 — Diseño técnico** (`/pair:design [hito]`, opcional en hitos
-   triviales): resuelve contratos, casos borde y fronteras antes de programar;
+2. **Fase 2 — WBS** (`/pair:wbs`, `/pair:wbs 3` para una ventana): desglose
+   incremental, un hito por vez, con tareas atómicas y validación de invariantes
+   (jerarquía, hojas ejecutables, atomicidad de cada hoja, autoexplicación).
+3. **Fase 3 — Diseño técnico** (`/pair:design [hito]`, opcional): resuelve
+   contratos, casos borde y fronteras cuando el hito los tiene abiertos, antes
+   de programar;
    `/pair:design save <nota>` persiste la Nota de Diseño dentro del archivo del
    hito.
 4. **Fase 4 — Implementación** (`/pair:start`, `/pair:task`, `/pair:review`,
-   `/pair:done`): una sesión nueva por hito; la IA carga el hito actual, su
-   Nota de Diseño y la config. Con `implementador=humano`, el harness desactiva
+   `/pair:done`): una sesión nueva por hito (o por hoja, con
+   `sesion=por_tarea`); la IA carga el hito actual, su
+   Nota de Diseño si existe y la config. Con `implementador=humano`, el harness desactiva
    las herramientas de edición (modo navegador con bloqueo real, no promesas
    del prompt).
 5. **Gestión de cambios** (`/pair:change menor|mayor`): tareas en caliente o
@@ -41,7 +44,7 @@ pi install /ruta/a/pi-pair
 
 ```
 .pair/
-├── config.json   # implementador, frecuencia_commit, modo_commit
+├── config.json   # implementador, frecuencia_commit, modo_commit, sesion
 ├── prd/          # un archivo por sección + index.md (fuente de verdad, bajo demanda)
 └── wbs/          # un hito-NN.md por hito + index.md; único estado entre sesiones
     └── hito-01.md  # '## Hito 1 — ...', hojas tNN y su sección '## Diseño'
@@ -69,7 +72,8 @@ pi install /ruta/a/pi-pair
 {
   "implementador": "humano",
   "frecuencia_commit": "por_tarea",
-  "modo_commit": "auto"
+  "modo_commit": "auto",
+  "sesion": "por_hito"
 }
 ```
 

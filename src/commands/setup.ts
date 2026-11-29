@@ -33,6 +33,7 @@ function configSummary(config: PairConfig): string {
     `implementador=${config.implementador}`,
     `frecuencia_commit=${config.frecuencia_commit}`,
     `modo_commit=${config.modo_commit}`,
+    `sesion=${config.sesion}`,
   ].join('\n')
 }
 
@@ -48,6 +49,8 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
         'modo_commit=auto',
         'modo_commit=manual',
         'modo_commit=off',
+        'sesion=por_hito',
+        'sesion=por_tarea',
       ]
       const hits = options.filter((o) => o.startsWith(prefix))
       return hits.length > 0
@@ -96,8 +99,11 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
 
   pi.registerCommand('pair:wbs', {
     description: 'Pair Fase 2: desglose de trabajo y validación de invariantes',
-    handler: async (_args: string, ctx: ExtensionCommandContext) => {
+    handler: async (args: string, ctx: ExtensionCommandContext) => {
       const hasPrd = prdExists(ctx.cwd)
+      const windowArg = Math.trunc(Number(args.trim()))
+      const window =
+        Number.isInteger(windowArg) && windowArg > 0 ? windowArg : 1
       pi.setSessionName('Pair — WBS')
       const { files, issues } = readMilestoneFiles(ctx.cwd)
       if (files.length === 0) {
@@ -109,7 +115,7 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
           ctx.ui.notify(summary, 'error')
         }
         pi.sendUserMessage(
-          `${wbsPhaseMessage(hasPrd)}\n\nValidación de la WBS actual (.pair/wbs/):\n${summary}`,
+          `${wbsPhaseMessage(hasPrd, window)}\n\nValidación de la WBS actual (.pair/wbs/):\n${summary}`,
         )
         return
       }
@@ -124,7 +130,7 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
       const hasErrors = issues.some((i) => i.kind === 'error')
       if (hasErrors) ctx.ui.notify(summary, 'error')
       pi.sendUserMessage(
-        `${wbsPhaseMessage(hasPrd)}\n\nValidación de la WBS actual (.pair/wbs/):\n${summary}`,
+        `${wbsPhaseMessage(hasPrd, window)}\n\nValidación de la WBS actual (.pair/wbs/):\n${summary}`,
       )
     },
   })

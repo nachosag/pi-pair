@@ -10,6 +10,7 @@ function configLine(config: PairConfig): string {
   return [
     `implementador=${config.implementador}`,
     `commit=${config.frecuencia_commit}/${config.modo_commit}`,
+    `sesion=${config.sesion}`,
   ].join(', ')
 }
 
@@ -20,6 +21,7 @@ export function hydrationMessage(opts: {
   pendingCount: number
   navigatorActive: boolean
   designNote: string | null
+  sessionLeaf?: { id: string; title: string; detail: string } | null
 }): string {
   const rules: string[] = []
   if (opts.navigatorActive) {
@@ -28,13 +30,17 @@ export function hydrationMessage(opts: {
     )
   } else {
     rules.push(
-      '- Modo implementador IA: implementás exclusivamente el nodo hoja en curso, siguiendo la Nota de Diseño del Hito.',
+      '- Modo implementador IA: implementás exclusivamente el nodo hoja en curso. Si hay Nota de Diseño del Hito, es el contrato; si no, el contrato es la hoja de la WBS.',
     )
   }
   rules.push(
-    '- Ejecutás exclusivamente nodos hoja de la WBS. Un hito se considera cerrado únicamente cuando todas sus hojas están completas.',
+    opts.config.sesion === 'por_tarea'
+      ? '- Configuración sesion=por_tarea: esta sesión trabaja UNA sola hoja. Cuando la cierres con /pair:done, terminá la sesión: la hoja siguiente va en una conversación nueva con /pair:start.'
+      : '- Configuración sesion=por_hito: esta sesión trabaja el hito completo, hoja por hoja, sin salir de la conversación.',
+    '- Ejecutás exclusivamente nodos hoja de la WBS, una hoja a la vez. Un hito se considera cerrado únicamente cuando todas sus hojas están completas.',
+    '- Si la hoja en curso no cierra como una unidad porque aparece un segundo resultado verificable, no la agrandes: cerrá lo ya definido y proponé la hoja nueva con /pair:change menor.',
     '- El PRD NO está cargado en esta sesión. Solo lo consultás (.pair/prd/) bajo demanda, ante dudas de alcance o negocio.',
-    '- No reabrís debates de diseño ya resueltos en la Nota de Diseño del Hito; una mejora nueva es observación menor, no un cambio de contrato en caliente (salvo bloqueo técnico real).',
+    '- No reabrís debates de diseño ya resueltos en la Nota de Diseño del Hito o en la sesión donde se acordaron; una mejora nueva es observación menor, no un cambio de contrato en caliente (salvo bloqueo técnico real).',
     '- Cuando el humano termina de implementar una hoja, la puerta de calidad se abre con /pair:review y se cierra con /pair:done.',
   )
   const blocks = [
@@ -50,8 +56,19 @@ export function hydrationMessage(opts: {
   } else {
     blocks.push(
       '',
-      'No hay Nota de Diseño del Hito: si el hito no es trivial, sugerí correr /pair:design antes de implementar.',
+      'Fase 3 (diseño) es opcional y este hito no tiene Nota de Diseño: el contrato es la hoja de la WBS más el código existente. Si aparece una decisión técnica abierta de peso, proponé /pair:design antes de seguir.',
     )
+  }
+  if (opts.sessionLeaf) {
+    blocks.push(
+      '',
+      'Hoja de esta sesión:',
+      '',
+      `${opts.sessionLeaf.id} — ${opts.sessionLeaf.title}`,
+    )
+    if (opts.sessionLeaf.detail.trim() !== '') {
+      blocks.push('', opts.sessionLeaf.detail)
+    }
   }
   blocks.push('', 'Hito actual de la WBS:', '', opts.slice)
   return blocks.join('\n')
@@ -67,7 +84,7 @@ export function leafAnnounceMessage(
     `${leafId} — ${leafTitle}`,
     detail,
     '',
-    'El humano implementa y vos navegás, siguiendo la Nota de Diseño del Hito. Puerta de calidad: /pair:review.',
+    'El humano implementa y vos navegás. Si hay Nota de Diseño del Hito, manda la nota; si no, manda la hoja de la WBS. Puerta de calidad: /pair:review.',
   ].join('\n')
 }
 
@@ -81,7 +98,7 @@ export function iaImplementLeafMessage(
     `Hoja en curso: ${leafId} — ${leafTitle}`,
     detail,
     '',
-    'Modo implementador IA: implementás exclusivamente esta hoja siguiendo la Nota de Diseño del Hito. Cambio acotado, sin extras. Cuando terminés, avisá para que el humano la revise (la revisión es de él: /pair:review).',
+    'Modo implementador IA: implementás exclusivamente esta hoja. Cambio acotado, sin extras: si hay Nota de Diseño del Hito es el contrato, si no la hoja de la WBS. Cuando terminés, avisá para que el humano la revise (la revisión es de él: /pair:review).',
   ].join('\n')
 }
 
@@ -91,7 +108,7 @@ export function designPhaseMessage(opts: {
   designNote: string | null
 }): string {
   const lines = [
-    '[Pair — Fase 3: Diseño Técnico de Hito (Just-in-Time Design)]',
+    '[Pair — Fase 3: Diseño Técnico de Hito (opcional)]',
     `Hito: "${opts.milestoneTitle}". Sesión enfocada únicamente en este hito, antes de escribir código de implementación.`,
     '',
     'Objetivo: resolver todas las decisiones técnicas y ambigüedades del hito antes de programar. Sin escribir implementación; como máximo firmas o tipos. Qué debe quedar cerrado:',
@@ -144,7 +161,7 @@ export function reviewHumanImplementedMessage(
     '1. Cumplimiento exacto de la tarea según la WBS.',
     '2. Lógica y posibles bugs.',
     '3. Compilación sin errores ni warnings (ejecutá los checks del proyecto).',
-    '4. Adherencia a la Nota de Diseño del Hito.',
+    '4. Adherencia a la Nota de Diseño del Hito, si existe; si no hay nota, que el cambio no se escape del alcance de la hoja.',
     '',
     'Regla anti-fricción: no reabrís debates de diseño ya resueltos en la Fase 3. Una posible mejora de diseño nueva se menciona como observación menor, sin frenar la tarea ni cambiar el contrato en caliente (salvo bloqueo técnico real).',
     '',
@@ -166,7 +183,7 @@ export function milestoneCloseMessage(
     '',
     'Verificación rápida de integración del conjunto: ejecutá los checks del proyecto (build, tests) y repasá que las hojas del hito funcionen juntas. Reportá el resultado.',
     'Si algo falla, proponé la corrección — sin editar código si el implementador es el humano.',
-    'Para el próximo hito, arrancá la Fase 3 con /pair:design en una sesión nueva.',
+    'La WBS es incremental: el próximo hito todavía no está desglosado. Abrí una sesión nueva y desglosalo con /pair:wbs (Fase 2); después arrancá con /pair:start. La Fase 3 (/pair:design) es opcional: pasá por ahí solo si el hito tiene decisiones técnicas abiertas.',
   ].join('\n')
 }
 
@@ -194,13 +211,21 @@ export function prdPhaseMessage(hasPrd: boolean, iaDrafts: boolean): string {
   return lines.join('\n')
 }
 
-export function wbsPhaseMessage(hasPrd: boolean): string {
+export function wbsPhaseMessage(hasPrd: boolean, window = 1): string {
+  const horizon =
+    window === 1
+      ? 'En esta pasada: solo el próximo hito.'
+      : `En esta pasada el humano pidió una ventana de ${window} hitos: desglosá el próximo y los ${window - 1} que le siguen, en ese orden.`
   const lines = [
     '[Pair — Fase 2: Desglose de Trabajo (WBS)]',
     'Descomponé el proyecto en una Work Breakdown Structure a partir del PRD. El formato surge de la conversación o de una skill del usuario; Pair solo exige la envoltura mínima. La WBS vive en .pair/wbs/: un archivo por hito (hito-NN.md) más un índice.',
     '',
+    `- Desglose incremental (rolling wave): no generás todos los hitos de una. Desglosás el hito que se va a trabajar ahora. ${horizon} El horizonte grueso vive en el PRD, no en la WBS.`,
+    '- Un hito entra en .pair/wbs/ recién cuando tiene hojas atómicas: no crees archivos de hito vacíos para reservar el nombre.',
     "- Cada archivo de hito abre con '## Hito N — nombre' (los sub-hitos son headings más profundos).",
     "- Tareas atómicas (nodos hoja) como checklist con ID: '- [ ] t01 — título' seguido de detalle libre.",
+    "- Atomicidad: la hoja es una unidad de foco — un solo resultado verificable, un solo motivo para tocarse, un check concreto que responda 'hecho / no hecho', un diff acotado. Si el título necesita un 'y', son dos hojas.",
+    '- Antes de aprobar la WBS, partí toda hoja que no cumpla el criterio de atomicidad: se parte en Fase 2, no durante la ejecución.',
     '- Solo las hojas se implementan; un hito se cierra cuando todas sus hojas están completas.',
     '- Cada hoja debe autoexplicarse: detalle suficiente para trabajarse sin releer el PRD completo.',
   ]
