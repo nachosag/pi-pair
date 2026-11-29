@@ -6,15 +6,29 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
  * removes mutating tools via setActiveTools instead of asking the model
  * nicely.
  *
- * Known leak, kept deliberately in v1: `bash` can still write files, but the
- * navigator role needs builds and tests, so removing bash would break the
- * workflow. Ceiling and upgrade path: replace bash in navigator mode with a
- * sandboxed read-only exec tool that whitelists build/test commands.
+ * The set covers direct writers (edit, write) and the indirect paths that would
+ * bypass them: codemode can reach other tools, and a subagent is a writer on
+ * the model's behalf, so the whole subagent family goes (a child of any kind is
+ * capability the navigator does not need to read code).
+ *
+ * Known leak, kept deliberately in v1: both shells (`bash`, `powershell`) stay
+ * active because investigating a stack the human does not know — running the
+ * compiler, the tests, the package manager, introspection commands — is the
+ * navigator's whole job, and they can write files through them. Ceiling and
+ * upgrade path: replace them in navigator mode with a sandboxed exec tool that
+ * keeps reads and whitelisted commands, or move the whole session to a
+ * disposable container.
  */
 const MUTATING_TOOLS: ReadonlySet<string> = new Set([
   'edit',
   'write',
-  'powershell',
+  'codemode',
+  'subagent_run',
+  'subagent_continue',
+  'subagent_send_message',
+  'subagent_result',
+  'subagent_status',
+  'subagent_cancel',
 ])
 
 export interface NavigatorState {

@@ -79,10 +79,11 @@ pi install /ruta/a/pi-pair
 
 ## Límites conocidos (v1)
 
-- En modo navegador, `bash` sigue activo (la IA necesita compilar y correr
-  tests) y por ende puede escribir archivos a través de él. El bloqueo duro
-  cubre `edit`, `write` y `powershell`. Upgrade planeado: exec acotado a
-  build/test.
+- En modo navegador, ambos shells (`bash` y `powershell`) siguen activos: la IA
+  necesita compilar, correr tests e investigar el stack, y por ende puede
+  escribir archivos a través de ellos. El bloqueo duro cubre `edit`, `write`,
+  `codemode` y toda la familia de subagentes. Upgrade planeado: exec en sandbox
+  con comandos whitelisteados, o sesión en contenedor descartable.
 - `getArgumentCompletions` de `/pair:start` lee la WBS con `process.cwd()`
   (el cwd del comando es el autoritativo).
 
