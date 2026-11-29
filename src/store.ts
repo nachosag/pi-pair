@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {
-  milestoneFilePath,
   prdDirPath,
   wbsDirPath,
   wbsIndexPath,
@@ -134,24 +133,6 @@ export function findActiveMilestoneFile(
     if (byNumber) return byNumber
   }
   return files.find((f) => f.title === ref.title) ?? null
-}
-
-export function createMilestoneFile(
-  root: string,
-  milestoneNumber: number,
-  title: string,
-): { ok: true; path: string } | { ok: false; error: string } {
-  const file = milestoneFilePath(root, milestoneNumber)
-  if (fs.existsSync(file)) {
-    return {
-      ok: false,
-      error: `Ya existe ${path.basename(file)}; no creo hitos duplicados.`,
-    }
-  }
-  fs.mkdirSync(wbsDirPath(root), { recursive: true })
-  fs.writeFileSync(file, `## Hito ${milestoneNumber} — ${title}\n`, 'utf8')
-  syncWbsIndex(root)
-  return { ok: true, path: file }
 }
 
 function writeBack(root: string, mf: MilestoneFile, text: string): void {

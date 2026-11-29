@@ -5,7 +5,6 @@ import path from 'node:path'
 
 import {
   addLeafToMilestone,
-  createMilestoneFile,
   currentMilestoneFile,
   findMilestoneFile,
   markLeafDoneInMilestone,
@@ -87,22 +86,6 @@ describe('findMilestoneFile / currentMilestoneFile', () => {
     markLeafDoneInMilestone(root, 1, 't01')
     markLeafDoneInMilestone(root, 1, 't02')
     expect(currentMilestoneFile(root)?.number).toBe(2)
-  })
-})
-
-describe('createMilestoneFile', () => {
-  test('crea hito-03.md con heading y sin hojas', () => {
-    const root = tmpRoot()
-    seedWbs(root)
-    const result = createMilestoneFile(root, 3, 'Deploy')
-    expect(result.ok).toBe(true)
-    const text = fs.readFileSync(
-      path.join(root, '.pair', 'wbs', 'hito-03.md'),
-      'utf8',
-    )
-    expect(text).toContain('## Hito 3 — Deploy')
-    const again = createMilestoneFile(root, 3, 'Deploy')
-    expect(again.ok).toBe(false)
   })
 })
 
