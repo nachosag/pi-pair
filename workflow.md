@@ -91,7 +91,8 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
 #### Protocolo interno de una sesión de implementación
 
 1. **Arranque de sesión:**
-   - La IA carga únicamente el **hito actual de la WBS**, la **Nota de Diseño del Hito** (si existe) y la configuración activa de Pair (junto con el `AGENTS.md` / _skills_ del proyecto).
+   - La IA carga únicamente el **hito actual de la WBS** como índice de hojas (ID, título y estado), la **Nota de Diseño del Hito** (si existe) y la configuración activa de Pair (junto con el `AGENTS.md` / _skills_ del proyecto). El detalle de cada hoja se carga bajo demanda con `/pair:task tNN`.
+   - El arranque **no repite las reglas del protocolo**: viven en la _skill_ de Pair, que Pi carga en cada comando `/pair:*`. Duplicarlas en la hidratación convertía el arranque en un muro de texto que el humano tenía que leer dos veces.
    - El PRD **no** se carga por defecto; solo se consulta bajo demanda ante dudas de negocio o alcance.
    - Con `sesion=por_tarea`, la hidratación incluye además **la hoja de esta sesión** (ID, título y su detalle) y la sesión termina al cerrarla: la hoja siguiente va en una conversación nueva. Con `sesion=por_hito`, la conversación recorre todas las hojas del hito.
 

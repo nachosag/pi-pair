@@ -33,44 +33,56 @@ describe('WBS incremental', () => {
   })
 })
 
-describe('Sesión por hoja vs por hito', () => {
-  const base = {
-    milestoneTitle: 'Autenticación',
-    slice,
-    pendingCount: 3,
-    navigatorActive: false,
-    designNote: null,
+describe('Arranque de hito: estado, no reglas', () => {
+  const leaves = [
+    { id: 't01', title: 'Modelo de usuario', done: true },
+    { id: 't02', title: 'Login', done: false },
+    { id: 't03', title: 'Logout', done: false },
+  ]
+  const base = { milestoneTitle: 'Autenticación', leaves, designNote: null }
+  const iaConfig = {
+    implementador: 'ia' as const,
+    frecuencia_commit: 'por_tarea' as const,
+    modo_commit: 'auto' as const,
+    sesion: 'por_hito' as const,
   }
 
-  test('sesion=por_tarea enfoca la hoja de esta sesión', () => {
+  test('el arranque no repite las reglas que ya viven en la skill', () => {
+    const msg = hydrationMessage({ ...base, config: iaConfig })
+    expect(msg).not.toContain('Modo navegador ACTIVO')
+    expect(msg).not.toContain('tenés prohibido modificar código')
+    expect(msg).not.toContain('no reabrís debates')
+    expect(msg).not.toContain('/pair:done')
+  })
+
+  test('el arranque lleva el estado volátil: hito, config y conteo', () => {
+    const msg = hydrationMessage({ ...base, config: iaConfig })
+    expect(msg).toContain('Hito actual: "Autenticación"')
+    expect(msg).toContain('2 de 3 hojas pendientes')
+    expect(msg).toContain('implementador=ia')
+    expect(msg).toContain('sesion=por_hito')
+  })
+
+  test('las hojas se indexan en una línea y el detalle va bajo demanda', () => {
+    const msg = hydrationMessage({ ...base, config: iaConfig })
+    expect(msg).toContain('- [x] t01 — Modelo de usuario')
+    expect(msg).toContain('- [ ] t02 — Login')
+    expect(msg).toContain('- [ ] t03 — Logout')
+    expect(msg).toContain('/pair:task tNN')
+  })
+
+  test('sesion=por_tarea suma el detalle de la hoja de esta sesión', () => {
     const msg = hydrationMessage({
       ...base,
-      config: {
-        implementador: 'ia',
-        frecuencia_commit: 'por_tarea',
-        modo_commit: 'auto',
-        sesion: 'por_tarea',
-      },
+      config: { ...iaConfig, sesion: 'por_tarea' },
       sessionLeaf: { id: 't02', title: 'Login', detail: 'Form de login' },
     })
-    expect(msg).toContain('esta sesión trabaja UNA sola hoja')
     expect(msg).toContain('Hoja de esta sesión:')
-    expect(msg).toContain('t02 — Login')
     expect(msg).toContain('Form de login')
   })
 
-  test('sesion=por_hito trabaja el hito completo y no anuncia hoja única', () => {
-    const msg = hydrationMessage({
-      ...base,
-      config: {
-        implementador: 'ia',
-        frecuencia_commit: 'por_tarea',
-        modo_commit: 'auto',
-        sesion: 'por_hito',
-      },
-      sessionLeaf: null,
-    })
-    expect(msg).toContain('esta sesión trabaja el hito completo')
+  test('sesion=por_hito no anuncia una hoja única', () => {
+    const msg = hydrationMessage({ ...base, config: iaConfig })
     expect(msg).not.toContain('Hoja de esta sesión:')
   })
 })
@@ -94,12 +106,10 @@ describe('Fase 3 opcional', () => {
         sesion: 'por_hito',
       },
       milestoneTitle: 'Autenticación',
-      slice,
-      pendingCount: 2,
-      navigatorActive: false,
+      leaves: [{ id: 't01', title: 'Login', done: false }],
       designNote: null,
     })
-    expect(msg).toContain('Fase 3 (diseño) es opcional')
+    expect(msg).toContain('Sin Nota de Diseño del Hito')
     expect(msg).toContain('el contrato es la hoja de la WBS')
   })
 

@@ -27,7 +27,6 @@ import {
   findLeafById,
   leafDetail,
   pendingLeaves,
-  stripDesignSection,
 } from '../wbs.ts'
 import { requireConfig } from './setup.ts'
 
@@ -124,9 +123,7 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
         hydrationMessage({
           config: cfg.config,
           milestoneTitle: mf.title,
-          slice: stripDesignSection(mf.text),
-          pendingCount: pendingLeaves(milestone).length,
-          navigatorActive,
+          leaves: milestone.leaves,
           designNote: readDesignNote(mf),
           sessionLeaf,
         }),

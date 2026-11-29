@@ -14,51 +14,32 @@ function configLine(config: PairConfig): string {
   ].join(', ')
 }
 
+/**
+ * Session hydration for /pair:start. It carries volatile state only: which
+ * milestone, its leaves as a one-line index, the active config, the design note
+ * and (with sesion=por_tarea) the leaf of this session. The protocol rules live
+ * in skills/pair/SKILL.md, which Pi loads on every /pair:* command: repeating
+ * them here doubled the prompt and turned the kickoff into a wall of text. Leaf
+ * detail is loaded on demand with /pair:task tNN.
+ */
 export function hydrationMessage(opts: {
   config: PairConfig
   milestoneTitle: string
-  slice: string
-  pendingCount: number
-  navigatorActive: boolean
+  leaves: { id: string | null; title: string; done: boolean }[]
   designNote: string | null
   sessionLeaf?: { id: string; title: string; detail: string } | null
 }): string {
-  const rules: string[] = []
-  if (opts.navigatorActive) {
-    rules.push(
-      '- Modo navegador ACTIVO: tenés prohibido modificar código (el harness desactivó las tools de edición). Operás como navegador: respondés dudas, buscás referencias, hacés de sparring. Si el humano delega una tarea puntual, lo hace con /pair:delegate on.',
-    )
-  } else {
-    rules.push(
-      '- Modo implementador IA: implementás exclusivamente el nodo hoja en curso. Si hay Nota de Diseño del Hito, es el contrato; si no, el contrato es la hoja de la WBS.',
-    )
-  }
-  rules.push(
-    opts.config.sesion === 'por_tarea'
-      ? '- Configuración sesion=por_tarea: esta sesión trabaja UNA sola hoja. Cuando la cierres con /pair:done, terminá la sesión: la hoja siguiente va en una conversación nueva con /pair:start.'
-      : '- Configuración sesion=por_hito: esta sesión trabaja el hito completo, hoja por hoja, sin salir de la conversación.',
-    '- Ejecutás exclusivamente nodos hoja de la WBS, una hoja a la vez. Un hito se considera cerrado únicamente cuando todas sus hojas están completas.',
-    '- Si la hoja en curso no cierra como una unidad porque aparece un segundo resultado verificable, no la agrandes: cerrá lo ya definido y proponé la hoja nueva con /pair:change menor.',
-    '- El PRD NO está cargado en esta sesión. Solo lo consultás (.pair/prd/) bajo demanda, ante dudas de alcance o negocio.',
-    '- No reabrís debates de diseño ya resueltos en la Nota de Diseño del Hito o en la sesión donde se acordaron; una mejora nueva es observación menor, no un cambio de contrato en caliente (salvo bloqueo técnico real).',
-    '- Cuando el humano termina de implementar una hoja, la puerta de calidad se abre con /pair:review y se cierra con /pair:done.',
-  )
+  const pending = opts.leaves.filter((l) => !l.done).length
   const blocks = [
-    `[Pair — arranque de hito]`,
-    `Hito actual: "${opts.milestoneTitle}" (${opts.pendingCount} hojas pendientes).`,
+    '[Pair — arranque de hito]',
+    `Hito actual: "${opts.milestoneTitle}" (${pending} de ${opts.leaves.length} hojas pendientes).`,
+    '',
     `Configuración activa: ${configLine(opts.config)}.`,
     '',
-    'Reglas de esta sesión:',
-    ...rules,
+    opts.designNote
+      ? `Nota de Diseño del Hito:\n\n${opts.designNote}`
+      : 'Sin Nota de Diseño del Hito: el contrato es la hoja de la WBS y el código existente.',
   ]
-  if (opts.designNote) {
-    blocks.push('', 'Nota de Diseño del Hito:', '', opts.designNote)
-  } else {
-    blocks.push(
-      '',
-      'Fase 3 (diseño) es opcional y este hito no tiene Nota de Diseño: el contrato es la hoja de la WBS más el código existente. Si aparece una decisión técnica abierta de peso, proponé /pair:design antes de seguir.',
-    )
-  }
   if (opts.sessionLeaf) {
     blocks.push(
       '',
@@ -70,7 +51,14 @@ export function hydrationMessage(opts: {
       blocks.push('', opts.sessionLeaf.detail)
     }
   }
-  blocks.push('', 'Hito actual de la WBS:', '', opts.slice)
+  blocks.push(
+    '',
+    'Hojas del hito (detalle de una con /pair:task tNN):',
+    '',
+    ...opts.leaves.map(
+      (l) => `- [${l.done ? 'x' : ' '}] ${l.id ?? 's/ID'} — ${l.title}`,
+    ),
+  )
   return blocks.join('\n')
 }
 
@@ -262,5 +250,38 @@ export function changeMajorMessage(): string {
     '3. Retomá el ciclo por hito (Fases 3 y 4): /pair:design y /pair:start en sesiones nuevas.',
     '',
     'Si el cambio puede esperar, anotalo y cerrá primero el trabajo en curso.',
+  ].join('\n')
+}
+
+/**
+ * Pull trigger for one step. The payload is deliberately short: the leaf and
+ * its contract, and the single thing to produce. The card itself is rendered by
+ * the `pair_step` tool, not by this message, so the shape cannot drift.
+ */
+export function stepMessage(opts: {
+  label: string
+  detail: string
+  designNote: string | null
+}): string {
+  const blocks = [`[Pair — próximo paso]`, `Hoja en curso: ${opts.label}`]
+  if (opts.detail.trim() !== '') blocks.push('', opts.detail)
+  blocks.push(
+    '',
+    opts.designNote
+      ? `Contrato (Nota de Diseño):\n\n${opts.designNote}`
+      : 'Contrato: la hoja de la WBS.',
+    '',
+    'Entregá UN paso con pair_step: la próxima unidad de atención del humano. Sin plan, sin resumen de la hoja, sin explicar el protocolo.',
+  )
+  return blocks.join('\n')
+}
+
+export function stepDoneMessage(label: string, title: string): string {
+  return [
+    '[Pair — cierre de paso]',
+    `Hoja en curso: ${label}`,
+    '',
+    `Corré la condición de terminado del paso anterior de "${title}" y reportá el resultado.`,
+    'Si no cerró, decí qué falta. Si cerró, entregá el paso siguiente con pair_step.',
   ].join('\n')
 }
