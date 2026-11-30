@@ -19,6 +19,35 @@ pi install git:github.com/nachosag/pi-pair
 pi install /ruta/a/pi-pair
 ```
 
+## Actualizar desde 0.4.0
+
+0.5.0 cambia el formato de la WBS. Dos cosas se van:
+
+- **`pair_step` ya no existe.** La hoja es una línea con su check, así que no
+  hay un paso intermedio por debajo. Si un paso necesitaba su propio review y
+  commit, era una hoja.
+- **Una hoja sin check es un error.** `/pair:start` no abre un hito donde alguna
+  hoja no tiene ` · check`, y el detalle indentado debajo de una hoja ya no se
+  carga en la sesión.
+
+La hoja ahora se escribe así:
+
+```markdown
+- [ ] t04 — Binario único que corre fuera del repo · el ejecutable copiado a /tmp renderiza el mismo panel y sale limpio
+```
+
+Para migrar un `.pair/wbs/` existente:
+
+1. Corré `/pair:start`. Los errores nombran el archivo, la hoja y la línea.
+2. Mové el detalle técnico de cada hoja a la sección `## Diseño` del hito
+   (`/pair:design save <nota>`), que es donde ahora vive lo largo: reglas,
+   contratos, datos y riesgos.
+3. Agregá ` · check` a cada hoja: una línea verificable que responda hecho / no
+   hecho. Si no entra en un renglón, eran dos hojas.
+
+El detalle indentado se tolera al parsear y emite un warning de migración, pero
+su contenido no llega a la sesión.
+
 ## El workflow
 
 1. **Fase 1 — PRD** (`/pair:prd`): sesión dedicada al acotamiento. Por defecto
