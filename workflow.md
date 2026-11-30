@@ -147,7 +147,7 @@ La WBS no es un documento estático; evoluciona junto con el proyecto mediante d
 
 - **Cuándo aplica:** Durante la Fase 3 o la Fase 4 surge la necesidad de agregar una tarea atómica no prevista (un test adicional, un _helper_, un ajuste menor) dentro del alcance del hito actual.
 - **Procedimiento:** Cualquiera de las dos partes propone la nueva hoja, la otra valida y se agrega a la WBS con su check (`/pair:change menor "Título" :: check`); el detalle técnico va a la Nota de Diseño del Hito si corresponde. Se continúa en la misma sesión.
-- **Límite:** La tarea agregada cumple el mismo criterio de atomicidad que las de la Fase 2. Si el ajuste no cabe en una sola hoja, se proponen varias hojas separadas; si además cambia el alcance, es un cambio mayor.
+- **Límite:** La hoja agregada cumple la misma regla que las de la Fase 2: un título y un check que entre en un renglón. Si el ajuste no cabe en una sola hoja, se proponen varias hojas separadas; si además cambia el alcance, es un cambio mayor.
 
 ### Cambios mayores (cambio de alcance)
 

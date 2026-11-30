@@ -32,3 +32,5 @@ Reemplaza el envelope de la Fase 2: la hoja deja de ser un bloque con detalle li
 - **L4**: se presentaron cuatro formas (A contrato recortado, B hito como sesión, C híbrido, D registro de decisiones). Se elige **C**.
 - **L5**: git-station queda fuera de alcance: el proyecto es `~/dev/pair`.
 - **L6** (evidencia): en `b95dae4`, `protocol.ts` ya tenía `stepMessage`/`stepDoneMessage` sin llamador — muertos desde `2406996`. La rama `rethink/step` nace de `b95dae4`.
+- **L7** (cierre del work unit): commit `31c4c3c` en `rethink/step`. Verificación: `bun test` 56/56, `bun run lint` limpio, `bunx tsc --noEmit` limpio, `bun run format:check` limpio, más una corrida funcional sobre un `.pair/wbs` temporal: formato C sin issues, arranque que contesta `Hoy: tNN` con `Listo cuando`, y formato viejo con error de check + warning de migración.
+  **Slice:** 799 líneas en un solo commit, a propósito. Cambiar el formato toca parser, validación, protocolo y docs a la vez; partirlo dejaría el repo con un formato a medio migrar, que es peor que un diff grande. Entrega pendiente de decisión del humano (push / PR).
