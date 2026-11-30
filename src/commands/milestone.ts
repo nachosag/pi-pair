@@ -25,7 +25,7 @@ import {
 import {
   type WbsLeaf,
   findLeafById,
-  leafDetail,
+  milestoneContext,
   pendingLeaves,
 } from '../wbs.ts'
 import { requireConfig } from './setup.ts'
@@ -114,7 +114,7 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
           ? {
               id: nextLeaf.id,
               title: nextLeaf.title,
-              detail: leafDetail(mf.text, nextLeaf.lineIndex),
+              check: nextLeaf.check,
             }
           : null
       if (navigatorActive) enableNavigatorMode(pi, state.navigator)
@@ -123,6 +123,7 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
         hydrationMessage({
           config: cfg.config,
           milestoneTitle: mf.title,
+          context: milestoneContext(mf.text),
           leaves: milestone.leaves,
           designNote: readDesignNote(mf),
           sessionLeaf,
@@ -184,7 +185,7 @@ function registerTaskCommand(pi: ExtensionAPI, state: PairSessionState): void {
       state.leafImplementer.set(leaf.id, implementer)
       state.currentLeafId = leaf.id
       if (implementer === 'humano') enableNavigatorMode(pi, state.navigator)
-      const detail = leafDetail(mf.text, leaf.lineIndex)
+      const detail = leaf.check
       if (implementer === 'ia') {
         pi.sendUserMessage(iaImplementLeafMessage(leaf.id, leaf.title, detail))
       } else {
@@ -227,26 +228,21 @@ function registerChangeCommand(
       }
       const sep = body.indexOf('::')
       const title = (sep === -1 ? body : body.slice(0, sep)).trim()
-      const detail = sep === -1 ? '' : body.slice(sep + 2).trim()
-      if (title === '') {
+      const check = sep === -1 ? '' : body.slice(sep + 2).trim()
+      if (title === '' || check === '') {
         ctx.ui.notify(
-          'Formato: /pair:change menor "Título de la hoja" :: detalle libre (acordado antes con la otra parte).',
+          'Formato: /pair:change menor "Título de la hoja" :: check verificable (acordado antes con la otra parte). La hoja es una línea: título · check.',
           'error',
         )
         return
       }
-      const result = addLeafToMilestone(
-        ctx.cwd,
-        milestone.number,
-        title,
-        detail,
-      )
+      const result = addLeafToMilestone(ctx.cwd, milestone.number, title, check)
       if (!result.ok) {
         ctx.ui.notify(result.error, 'error')
         return
       }
       pi.sendUserMessage(
-        changeMinorMessage(title, detail, result.id, milestone.title),
+        changeMinorMessage(title, check, result.id, milestone.title),
       )
     },
   })

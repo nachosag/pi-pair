@@ -24,8 +24,9 @@ pi install /ruta/a/pi-pair
 1. **Fase 1 — PRD** (`/pair:prd`): sesión dedicada al acotamiento. Por defecto
    el humano escribe y la IA valida; con `/pair:prd delegar` se invierte.
 2. **Fase 2 — WBS** (`/pair:wbs`, `/pair:wbs 3` para una ventana): desglose
-   incremental, un hito por vez, con tareas atómicas y validación de invariantes
-   (jerarquía, hojas ejecutables, atomicidad de cada hoja, autoexplicación).
+   incremental, un hito por vez, con hojas de una línea (`título · check`) y el
+   detalle técnico en la Nota de Diseño del hito. Una hoja sin check es un
+   error, no un estilo.
 3. **Fase 3 — Diseño técnico** (`/pair:design [hito]`, opcional): resuelve
    contratos, casos borde y fronteras cuando el hito los tiene abiertos, antes
    de programar;
@@ -56,7 +57,7 @@ pi install /ruta/a/pi-pair
 | -------------------------------- | ------------------------------------------------------------------------ |
 | `/pair:config [clave=valor ...]` | Lee o setea la configuración                                             |
 | `/pair:prd [delegar]`            | Fase 1: acotamiento y validación cruzada del PRD                         |
-| `/pair:wbs`                      | Fase 2: desglose y validación de invariantes                             |
+| `/pair:wbs`                      | Fase 2: desglose en hojas de una línea (`título · check`)                |
 | `/pair:design [hito]`            | Fase 3: diseño del hito; `save <nota>` guarda la Nota de Diseño          |
 | `/pair:start [hito]`             | Fase 4: hidrata la sesión con el hito y su Nota de Diseño (PRD excluido) |
 | `/pair:task [id]`                | Hoja en curso a implementar                                              |

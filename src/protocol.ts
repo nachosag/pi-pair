@@ -16,18 +16,28 @@ function configLine(config: PairConfig): string {
 
 /**
  * Session hydration for /pair:start. It carries volatile state only: which
- * milestone, its leaves as a one-line index, the active config, the design note
- * and (with sesion=por_tarea) the leaf of this session. The protocol rules live
- * in skills/pair/SKILL.md, which Pi loads on every /pair:* command: repeating
- * them here doubled the prompt and turned the kickoff into a wall of text. Leaf
- * detail is loaded on demand with /pair:task tNN.
+ * milestone, its prose context, the leaves as a one-line index with their
+ * checks, the active config, the design note and (with sesion=por_tarea) the
+ * leaf of this session. The protocol rules live in skills/pair/SKILL.md, which
+ * Pi loads on every /pair:* command: repeating them here doubled the prompt and
+ * turned the kickoff into a wall of text.
+ *
+ * The closing instruction is the point of the format: the session answers which
+ * leaf is today's and stops. Explaining the mechanism up front is the tutor the
+ * protocol exists to avoid.
  */
 export function hydrationMessage(opts: {
   config: PairConfig
   milestoneTitle: string
-  leaves: { id: string | null; title: string; done: boolean }[]
+  context?: string
+  leaves: {
+    id: string | null
+    title: string
+    check: string | null
+    done: boolean
+  }[]
   designNote: string | null
-  sessionLeaf?: { id: string; title: string; detail: string } | null
+  sessionLeaf?: { id: string; title: string; check: string | null } | null
 }): string {
   const pending = opts.leaves.filter((l) => !l.done).length
   const blocks = [
@@ -38,25 +48,33 @@ export function hydrationMessage(opts: {
     '',
     opts.designNote
       ? `Nota de Diseño del Hito:\n\n${opts.designNote}`
-      : 'Sin Nota de Diseño del Hito: el contrato es la hoja de la WBS y el código existente.',
+      : 'Sin Nota de Diseño del Hito: el contrato es la hoja de la WBS y su check.',
   ]
+  if (opts.context !== undefined && opts.context.trim() !== '') {
+    blocks.push('', 'Contexto del hito:', '', opts.context.trim())
+  }
   if (opts.sessionLeaf) {
+    blocks.push('', `Hoy: ${opts.sessionLeaf.id} — ${opts.sessionLeaf.title}`)
+    if (opts.sessionLeaf.check) {
+      blocks.push(`Listo cuando: ${opts.sessionLeaf.check}`)
+    }
     blocks.push(
       '',
-      'Hoja de esta sesión:',
-      '',
-      `${opts.sessionLeaf.id} — ${opts.sessionLeaf.title}`,
+      'Arranque: decí en una línea qué se hace hoy y esperá. El humano trabaja y pregunta; no expliques el mecanismo, no propongas un plan ni adelantes los pasos siguientes.',
     )
-    if (opts.sessionLeaf.detail.trim() !== '') {
-      blocks.push('', opts.sessionLeaf.detail)
-    }
+  } else {
+    blocks.push(
+      '',
+      'Arranque: decí en una línea por dónde arranca el hito y esperá. El humano trabaja y pregunta; no expliques el mecanismo ni propongas un plan.',
+    )
   }
   blocks.push(
     '',
-    'Hojas del hito (detalle de una con /pair:task tNN):',
+    'Hojas del hito (una con /pair:task tNN):',
     '',
     ...opts.leaves.map(
-      (l) => `- [${l.done ? 'x' : ' '}] ${l.id ?? 's/ID'} — ${l.title}`,
+      (l) =>
+        `- [${l.done ? 'x' : ' '}] ${l.id ?? 's/ID'} — ${l.title}${l.check ? ` · ${l.check}` : ''}`,
     ),
   )
   return blocks.join('\n')
@@ -65,29 +83,32 @@ export function hydrationMessage(opts: {
 export function leafAnnounceMessage(
   leafId: string,
   leafTitle: string,
-  detail: string,
+  check: string | null,
 ): string {
-  return [
-    '[Pair — hoja en curso]',
-    `${leafId} — ${leafTitle}`,
-    detail,
+  const lines = ['[Pair — hoja en curso]', `${leafId} — ${leafTitle}`]
+  if (check) lines.push(`Listo cuando: ${check}`)
+  lines.push(
     '',
-    'El humano implementa y vos navegás. Si hay Nota de Diseño del Hito, manda la nota; si no, manda la hoja de la WBS. Puerta de calidad: /pair:review.',
-  ].join('\n')
+    'El humano implementa y vos navegás: contestá lo que pregunta y no adelantes pasos. Si hay Nota de Diseño del Hito, manda la nota; si no, la hoja y su check. Puerta de calidad: /pair:review.',
+  )
+  return lines.join('\n')
 }
 
 export function iaImplementLeafMessage(
   leafId: string,
   leafTitle: string,
-  detail: string,
+  check: string | null,
 ): string {
-  return [
+  const lines = [
     '[Pair — implementación IA]',
     `Hoja en curso: ${leafId} — ${leafTitle}`,
-    detail,
+  ]
+  if (check) lines.push(`Listo cuando: ${check}`)
+  lines.push(
     '',
-    'Modo implementador IA: implementás exclusivamente esta hoja. Cambio acotado, sin extras: si hay Nota de Diseño del Hito es el contrato, si no la hoja de la WBS. Cuando terminés, avisá para que el humano la revise (la revisión es de él: /pair:review).',
-  ].join('\n')
+    'Modo implementador IA: implementás exclusivamente esta hoja. Cambio acotado, sin extras: si hay Nota de Diseño del Hito es el contrato, si no la hoja y su check. Cuando terminés, avisá para que el humano la revise (la revisión es de él: /pair:review).',
+  )
+  return lines.join('\n')
 }
 
 export function designPhaseMessage(opts: {
@@ -103,6 +124,8 @@ export function designPhaseMessage(opts: {
     '1. Contratos y datos: interfaces, tipos, firmas de funciones y flujo de datos entre módulos.',
     '2. Comportamiento y casos borde: manejo de errores, datos vacíos, estados inválidos y decisiones ante comportamientos alternativos.',
     '3. Fronteras: qué archivos o módulos se crean o modifican y qué responsabilidad tiene cada uno.',
+    '',
+    'En el formato C la hoja de la WBS es una línea con su check, así que el detalle técnico largo vive acá: reglas, contratos, contratos de datos y riesgos que la hoja no puede cargar.',
     '',
     'Validación cruzada: uno propone el diseño y el otro lo desafía y valida. Nadie aprueba su propio texto.',
   ]
@@ -211,11 +234,13 @@ export function wbsPhaseMessage(hasPrd: boolean, window = 1): string {
     `- Desglose incremental (rolling wave): no generás todos los hitos de una. Desglosás el hito que se va a trabajar ahora. ${horizon} El horizonte grueso vive en el PRD, no en la WBS.`,
     '- Un hito entra en .pair/wbs/ recién cuando tiene hojas atómicas: no crees archivos de hito vacíos para reservar el nombre.',
     "- Cada archivo de hito abre con '## Hito N — nombre' (los sub-hitos son headings más profundos).",
-    "- Tareas atómicas (nodos hoja) como checklist con ID: '- [ ] t01 — título' seguido de detalle libre.",
-    "- Atomicidad: la hoja es una unidad de foco — un solo resultado verificable, un solo motivo para tocarse, un check concreto que responda 'hecho / no hecho', un diff acotado. Si el título necesita un 'y', son dos hojas.",
-    '- Antes de aprobar la WBS, partí toda hoja que no cumpla el criterio de atomicidad: se parte en Fase 2, no durante la ejecución.',
+    "- Cada hoja es UNA línea: '- [ ] tNN — título · check'. El check responde hecho / no hecho y entra en un renglón.",
+    "- Una hoja sin check no es una hoja: el harness la rechaza. Un resultado verificable, un motivo para tocarse y un diff acotado salen solos de un check corto; si el título necesita un 'y', son dos hojas.",
+    "- El detalle técnico largo no va en la hoja: vive en la sección '## Diseño' del hito (Fase 3, /pair:design), que se carga entera una vez por sesión.",
+    '- El encabezado del hito es el único lugar con prosa: por qué este hito primero, qué NO entra, contexto mínimo. Es opcional y se carga al arrancar.',
+    '- Antes de aprobar la WBS, partí toda hoja cuyo check no entre en un renglón: se parte en Fase 2, no durante la ejecución.',
     '- Solo las hojas se implementan; un hito se cierra cuando todas sus hojas están completas.',
-    '- Cada hoja debe autoexplicarse: detalle suficiente para trabajarse sin releer el PRD completo.',
+    '- Cada hoja se trabaja sin releer el PRD: alcanza con la hoja, su check, el encabezado del hito y la Nota de Diseño.',
   ]
   if (hasPrd) {
     lines.push(
@@ -228,14 +253,13 @@ export function wbsPhaseMessage(hasPrd: boolean, window = 1): string {
 
 export function changeMinorMessage(
   title: string,
-  detail: string,
+  check: string,
   id: string,
   milestoneTitle: string,
 ): string {
   return [
     '[Pair — cambio menor, en caliente]',
-    `Nueva hoja ${id} — ${title} agregada al hito "${milestoneTitle}" con estado pendiente.`,
-    detail ? `Detalle registrado: ${detail}` : 'Sin detalle registrado.',
+    `Nueva hoja ${id} — ${title} · ${check} agregada al hito "${milestoneTitle}" con estado pendiente.`,
     '',
     'Procedimiento de cambio menor completado: una parte propuso, la otra validó, se agregó a la WBS y se continúa en la misma sesión. Seguimos con la ejecución.',
   ].join('\n')
@@ -250,38 +274,5 @@ export function changeMajorMessage(): string {
     '3. Retomá el ciclo por hito (Fases 3 y 4): /pair:design y /pair:start en sesiones nuevas.',
     '',
     'Si el cambio puede esperar, anotalo y cerrá primero el trabajo en curso.',
-  ].join('\n')
-}
-
-/**
- * Pull trigger for one step. The payload is deliberately short: the leaf and
- * its contract, and the single thing to produce. The card itself is rendered by
- * the `pair_step` tool, not by this message, so the shape cannot drift.
- */
-export function stepMessage(opts: {
-  label: string
-  detail: string
-  designNote: string | null
-}): string {
-  const blocks = [`[Pair — próximo paso]`, `Hoja en curso: ${opts.label}`]
-  if (opts.detail.trim() !== '') blocks.push('', opts.detail)
-  blocks.push(
-    '',
-    opts.designNote
-      ? `Contrato (Nota de Diseño):\n\n${opts.designNote}`
-      : 'Contrato: la hoja de la WBS.',
-    '',
-    'Entregá UN paso con pair_step: la próxima unidad de atención del humano. Sin plan, sin resumen de la hoja, sin explicar el protocolo.',
-  )
-  return blocks.join('\n')
-}
-
-export function stepDoneMessage(label: string, title: string): string {
-  return [
-    '[Pair — cierre de paso]',
-    `Hoja en curso: ${label}`,
-    '',
-    `Corré la condición de terminado del paso anterior de "${title}" y reportá el resultado.`,
-    'Si no cerró, decí qué falta. Si cerró, entregá el paso siguiente con pair_step.',
   ].join('\n')
 }

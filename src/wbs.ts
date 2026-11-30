@@ -11,7 +11,11 @@
 export interface WbsLeaf {
   id: string | null
   title: string
+  /** One line answering done / not done. Null is an error, not a style choice. */
+  check: string | null
   done: boolean
+  /** Legacy free detail indented under the leaf; no longer read, only warned. */
+  hasDetail: boolean
   lineIndex: number
 }
 
@@ -23,11 +27,6 @@ export interface WbsMilestone {
   leaves: WbsLeaf[]
 }
 
-export interface WbsIssue {
-  kind: 'error' | 'warning'
-  message: string
-}
-
 export interface WbsDoc {
   milestones: WbsMilestone[]
   idlessLeaves: number
@@ -36,19 +35,32 @@ export interface WbsDoc {
 const MILESTONE_HEADING = /^##\s+Hito\b(.*)$/u
 const DESIGN_HEADING = /^##\s+Diseño\b/u
 const LEAF_ITEM = /^(\s*)-\s*\[([ xX])\]\s*(.*)$/u
+const INDENTED = /^\s{2,}\S/u
+/** Title/check separator. The title may not contain it, so the first one splits. */
+const LEAF_SEAM = /\s*·\s*/u
 
-function parseLeaf(rest: string, lineIndex: number, done: boolean): WbsLeaf {
+function parseLeaf(
+  rest: string,
+  lineIndex: number,
+  done: boolean,
+  hasDetail: boolean,
+): WbsLeaf {
   const idMatch = rest.match(/^t(\d+)\b\s*(?:[—–-]\s*)?(.*)$/u)
-  if (idMatch) {
-    const n = Number(idMatch[1])
-    return {
-      id: `t${String(n).padStart(2, '0')}`,
-      title: idMatch[2] ?? '',
-      done,
-      lineIndex,
-    }
+  const id = idMatch ? `t${String(Number(idMatch[1])).padStart(2, '0')}` : null
+  const body = idMatch ? (idMatch[2] ?? '') : rest
+  const seam = LEAF_SEAM.exec(body)
+  if (!seam) {
+    return { id, title: body.trim(), check: null, done, hasDetail, lineIndex }
   }
-  return { id: null, title: rest, done, lineIndex }
+  const check = body.slice(seam.index + seam[0].length).trim()
+  return {
+    id,
+    title: body.slice(0, seam.index).trim(),
+    check: check === '' ? null : check,
+    done,
+    hasDetail,
+    lineIndex,
+  }
 }
 
 export function parseWbs(text: string): WbsDoc {
@@ -87,10 +99,16 @@ export function parseWbs(text: string): WbsDoc {
     }
     const leaf = line.match(LEAF_ITEM)
     if (leaf && current) {
+      let hasDetail = false
+      for (let j = i + 1; j < lines.length; j++) {
+        if (!INDENTED.test(lines[j] ?? '')) break
+        hasDetail = true
+      }
       const parsed = parseLeaf(
         (leaf[3] ?? '').trim(),
         i,
         (leaf[2] ?? ' ') !== ' ',
+        hasDetail,
       )
       if (parsed.id === null) idlessLeaves++
       current.leaves.push(parsed)
@@ -125,45 +143,38 @@ export function stripDesignSection(text: string): string {
     .trim()
 }
 
-export function validateWbs(doc: WbsDoc): WbsIssue[] {
-  const issues: WbsIssue[] = []
-  if (doc.milestones.length === 0) {
-    issues.push({
-      kind: 'error',
-      message: "La WBS no tiene hitos (secciones '## Hito ...').",
-    })
-  }
-  for (const m of doc.milestones) {
-    if (m.leaves.length === 0) {
-      issues.push({
-        kind: 'error',
-        message: `El hito "${m.title}" no tiene tareas atómicas (hojas). Un hito solo se cierra cuando todas sus hojas están completas, así que necesita al menos una: la WBS es incremental, así que creá el archivo del hito recién cuando lo desgloses.`,
-      })
-    }
-    for (const leaf of m.leaves) {
-      if (leaf.title.trim() === '') {
-        issues.push({
-          kind: 'error',
-          message: `Hoja sin título en el hito "${m.title}" (línea ${leaf.lineIndex + 1}).`,
-        })
-      }
-      if (leaf.id === null) {
-        issues.push({
-          kind: 'warning',
-          message: `Hoja sin ID en el hito "${m.title}" (línea ${leaf.lineIndex + 1}); se auto-asigna al agregar una tarea.`,
-        })
-      }
-    }
-  }
-  return issues
-}
-
 export function milestoneIsDone(m: WbsMilestone): boolean {
   return m.leaves.length > 0 && m.leaves.every((l) => l.done)
 }
 
 export function pendingLeaves(m: WbsMilestone): WbsLeaf[] {
   return m.leaves.filter((l) => !l.done)
+}
+
+/**
+ * The milestone prose without its leaves, their legacy detail or the design
+ * note: what /pair:start shows as the milestone context. This is the only place
+ * a milestone carries prose, so it is read whole and once.
+ */
+export function milestoneContext(text: string): string {
+  const kept: string[] = []
+  let inLeafBlock = false
+  for (const line of stripDesignSection(text).split('\n')) {
+    if (LEAF_ITEM.test(line)) {
+      inLeafBlock = true
+      continue
+    }
+    if (inLeafBlock) {
+      if (line.trim() === '' || INDENTED.test(line)) continue
+      inLeafBlock = false
+    }
+    if (MILESTONE_HEADING.test(line)) continue
+    kept.push(line)
+  }
+  return kept
+    .join('\n')
+    .replaceAll(/\n{3,}/gu, '\n\n')
+    .trim()
 }
 
 export function nextLeafId(text: string): string {
@@ -189,7 +200,7 @@ export function markLeafDone(
     if (!leaf) continue
     const rest = (leaf[3] ?? '').trim()
     const wasDone = (leaf[2] ?? ' ') !== ' '
-    const parsed = parseLeaf(rest, i, wasDone)
+    const parsed = parseLeaf(rest, i, wasDone, false)
     if (parsed.id !== id) continue
     if (parsed.done)
       return { ok: false, error: `La hoja ${id} ya estaba completada.` }
@@ -199,12 +210,12 @@ export function markLeafDone(
   return { ok: false, error: `No encontré la hoja ${id} en la WBS.` }
 }
 
-/** Append a leaf under a milestone, after its last leaf (or at its section end). */
+/** Append a one-line leaf under a milestone, after its last leaf. */
 export function addLeaf(
   text: string,
   milestoneNumber: number,
   title: string,
-  detail?: string,
+  check: string,
 ): { ok: true; text: string; id: string } | { ok: false; error: string } {
   const doc = parseWbs(text)
   const milestone = doc.milestones.find((m) => m.number === milestoneNumber)
@@ -213,35 +224,38 @@ export function addLeaf(
       ok: false,
       error: `No encontré el Hito ${milestoneNumber} en la WBS.`,
     }
+  const cleanTitle = title.replaceAll(/\s+/gu, ' ').trim()
+  const cleanCheck = check.replaceAll(/\s+/gu, ' ').trim()
+  if (cleanTitle === '') {
+    return { ok: false, error: 'La hoja necesita un título.' }
+  }
+  if (LEAF_SEAM.test(cleanTitle)) {
+    return {
+      ok: false,
+      error:
+        'El título no puede contener el separador " · ": separa el título del check.',
+    }
+  }
+  if (cleanCheck === '') {
+    return {
+      ok: false,
+      error:
+        "La hoja necesita su check: el formato es '- [ ] tNN — título · check'.",
+    }
+  }
   const id = nextLeafId(text)
   const lines = text.split('\n')
   let insertAt = milestone.startLine + 1
   for (const leaf of milestone.leaves) {
     insertAt = Math.max(insertAt, leaf.lineIndex + 1)
   }
-  const block = [`- [ ] ${id} — ${title}`]
-  if (detail && detail.trim() !== '') {
-    for (const detailLine of detail.split('\n')) block.push(`  ${detailLine}`)
-  }
-  lines.splice(insertAt, 0, ...block)
+  lines.splice(insertAt, 0, `- [ ] ${id} — ${cleanTitle} · ${cleanCheck}`)
   return { ok: true, text: lines.join('\n'), id }
 }
 
 /** First milestone that still has pending leaves, for /pair:start without args. */
 export function currentMilestone(doc: WbsDoc): WbsMilestone | null {
   return doc.milestones.find((m) => !milestoneIsDone(m)) ?? null
-}
-
-/** Free detail lines indented under a leaf (its self-contained body). */
-export function leafDetail(text: string, lineIndex: number): string {
-  const lines = text.split('\n')
-  const detail: string[] = []
-  for (let i = lineIndex + 1; i < lines.length; i++) {
-    const line = lines[i] ?? ''
-    if (line.trim() === '' || !/^\s{2,}\S/u.test(line)) break
-    detail.push(line.trim())
-  }
-  return detail.join('\n')
 }
 
 export function findLeafById(

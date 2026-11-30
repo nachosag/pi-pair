@@ -7,9 +7,9 @@ import {
   wbsIndexPath,
   wbsMilestoneFiles,
 } from './config.ts'
+import { type WbsIssue, validateWbs } from './wbs-validate.ts'
 import {
   type WbsDoc,
-  type WbsIssue,
   type WbsLeaf,
   addLeaf,
   findLeafById,
@@ -17,7 +17,6 @@ import {
   milestoneIsDone,
   parseWbs,
   pendingLeaves,
-  validateWbs,
 } from './wbs.ts'
 
 /**
@@ -157,12 +156,12 @@ export function markLeafDoneInMilestone(
   return { ok: true }
 }
 
-/** Append a leaf to a milestone file and refresh the index. */
+/** Append a one-line leaf to a milestone file and refresh the index. */
 export function addLeafToMilestone(
   root: string,
   milestoneNumber: number,
   title: string,
-  detail?: string,
+  check: string,
 ): { ok: true; id: string } | { ok: false; error: string } {
   const mf = readMilestoneFiles(root).files.find(
     (f) => f.number === milestoneNumber,
@@ -173,7 +172,7 @@ export function addLeafToMilestone(
       error: `No encontré el Hito ${milestoneNumber} en la WBS.`,
     }
   }
-  const result = addLeaf(mf.text, milestoneNumber, title, detail)
+  const result = addLeaf(mf.text, milestoneNumber, title, check)
   if (!result.ok) return result
   writeBack(root, mf, result.text)
   return { ok: true, id: result.id }

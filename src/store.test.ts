@@ -27,14 +27,18 @@ function seedWbs(root: string): void {
     [
       '## Hito 1 — Fundaciones',
       '',
-      '- [ ] t01 — Elegir stack',
-      '- [ ] t02 — Scaffold del repo',
+      '- [ ] t01 — Elegir stack · la decisión queda escrita',
+      '- [ ] t02 — Scaffold del repo · `bun test` corre verde',
     ].join('\n'),
     'utf8',
   )
   fs.writeFileSync(
     path.join(root, '.pair', 'wbs', 'hito-02.md'),
-    ['## Hito 2 — API', '', '- [ ] t01 — Endpoint de usuarios'].join('\n'),
+    [
+      '## Hito 2 — API',
+      '',
+      '- [ ] t01 — Endpoint de usuarios · GET /usuarios responde 200',
+    ].join('\n'),
     'utf8',
   )
 }
@@ -109,17 +113,40 @@ describe('leaf mutations sync the index', () => {
     expect(index).toContain('1/2')
   })
 
-  test('addLeafToMilestone agrega hoja con id propio del archivo', () => {
+  test('addLeafToMilestone agrega hoja de una línea con id propio del archivo', () => {
     const root = tmpRoot()
     seedWbs(root)
-    const result = addLeafToMilestone(root, 2, 'Endpoint de equipos')
+    const result = addLeafToMilestone(
+      root,
+      2,
+      'Endpoint de equipos',
+      'GET /equipos responde 200',
+    )
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.id).toBe('t02')
     const text = fs.readFileSync(
       path.join(root, '.pair', 'wbs', 'hito-02.md'),
       'utf8',
     )
-    expect(text).toContain('- [ ] t02 — Endpoint de equipos')
+    expect(text).toContain(
+      '- [ ] t02 — Endpoint de equipos · GET /equipos responde 200',
+    )
+  })
+
+  test('addLeafToMilestone rechaza una hoja sin check y no escribe', () => {
+    const root = tmpRoot()
+    seedWbs(root)
+    const before = fs.readFileSync(
+      path.join(root, '.pair', 'wbs', 'hito-02.md'),
+      'utf8',
+    )
+    const result = addLeafToMilestone(root, 2, 'Sin check', '  ')
+    expect(result.ok).toBe(false)
+    const after = fs.readFileSync(
+      path.join(root, '.pair', 'wbs', 'hito-02.md'),
+      'utf8',
+    )
+    expect(after).toBe(before)
   })
 
   test('hoja inexistente o hito inexistente falla sin escribir', () => {
@@ -127,7 +154,7 @@ describe('leaf mutations sync the index', () => {
     seedWbs(root)
     expect(markLeafDoneInMilestone(root, 1, 't99').ok).toBe(false)
     expect(markLeafDoneInMilestone(root, 9, 't01').ok).toBe(false)
-    expect(addLeafToMilestone(root, 9, 'x').ok).toBe(false)
+    expect(addLeafToMilestone(root, 9, 'x', 'y').ok).toBe(false)
   })
 })
 
@@ -175,7 +202,7 @@ describe('design note lives inside the milestone file', () => {
     // Nota con checklist inyectado: antes hacía que addLeaf insertara
     // debajo de ## Diseño y el próximo save borrara la hoja.
     saveDesignNote(root, 1, 'Ideas:\n\n- [ ] fake — tarea inyectada')
-    addLeafToMilestone(root, 1, 'Hoja nueva')
+    addLeafToMilestone(root, 1, 'Hoja nueva', 'el check corre')
     saveDesignNote(root, 1, 'Nota v2')
     const text = fs.readFileSync(
       path.join(root, '.pair', 'wbs', 'hito-01.md'),

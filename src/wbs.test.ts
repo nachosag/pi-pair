@@ -5,32 +5,31 @@ import {
   currentMilestone,
   findLeafById,
   markLeafDone,
+  milestoneContext,
   milestoneIsDone,
   nextLeafId,
   parseWbs,
   pendingLeaves,
   stripDesignSection,
-  validateWbs,
 } from './wbs.ts'
 
 const SAMPLE = `# WBS — Demo
 
 ## Hito 1 — Foundation
 
-Free-form intro text the user wrote. Preserved verbatim.
+**Por qué este hito primero.** Hay un riesgo que ordena el trabajo.
 
-- [ ] t01 — Set up repo
-  Detail lines are free and indented.
-- [x] t02 — Add CI
+- [ ] t01 — Set up repo · \`bun test\` verde
+- [x] t02 — Add CI · el workflow corre en el primer push
 
 ### Sub-hito — API
 
-- [ ] t03 — Endpoint list
+- [ ] t03 — Endpoint list · GET /api devuelve 200
 
 ## Hito 2 — UI
 
-- [ ] t04 — Login screen
-- [ ] no id leaf without title case below
+- [ ] t04 — Login screen · el formulario guarda y recarga con la sesión
+- [ ] hoja sin ID · con check
 `
 
 describe('parseWbs', () => {
@@ -49,10 +48,32 @@ describe('parseWbs', () => {
     expect(doc.milestones[0]?.leaves[2]?.title).toBe('Endpoint list')
   })
 
+  test('splits the leaf into title and check on the middot', () => {
+    const doc = parseWbs(SAMPLE)
+    const leaf = doc.milestones[0]?.leaves[0]
+    expect(leaf?.title).toBe('Set up repo')
+    expect(leaf?.check).toBe('`bun test` verde')
+  })
+
+  test('a leaf without a check keeps check null', () => {
+    const doc = parseWbs('## Hito 1 — X\n\n- [ ] t01 — Solo título\n')
+    const leaf = doc.milestones[0]?.leaves[0]
+    expect(leaf?.title).toBe('Solo título')
+    expect(leaf?.check).toBeNull()
+  })
+
+  test('flags indented detail under a leaf as legacy', () => {
+    const doc = parseWbs(
+      '## Hito 1 — X\n\n- [ ] t01 — A · check\n  Detalle viejo\n  más detalle\n- [ ] t02 — B · check\n',
+    )
+    expect(doc.milestones[0]?.leaves[0]?.hasDetail).toBe(true)
+    expect(doc.milestones[0]?.leaves[1]?.hasDetail).toBe(false)
+  })
+
   test('milestoneIsDone and pendingLeaves', () => {
     const doc = parseWbs(SAMPLE)
     expect(milestoneIsDone(doc.milestones[0]!)).toBe(false)
-    const allDone = parseWbs('## Hito 1 — X\n\n- [x] t01 — a\n')
+    const allDone = parseWbs('## Hito 1 — X\n\n- [x] t01 — a · check\n')
     expect(milestoneIsDone(allDone.milestones[0]!)).toBe(true)
     expect(pendingLeaves(doc.milestones[0]!).map((l) => l.id)).toEqual([
       't01',
@@ -67,36 +88,18 @@ describe('parseWbs', () => {
   })
 })
 
-describe('validateWbs', () => {
-  test('errors on missing milestones, empty milestones, empty titles', () => {
-    const noMilestones = validateWbs(parseWbs('only free text'))
-    expect(noMilestones.some((i) => i.kind === 'error')).toBe(true)
-
-    const emptyMilestone = validateWbs(
-      parseWbs('## Hito 1 — X\n\nfree text only\n'),
-    )
-    expect(
-      emptyMilestone.some((i) =>
-        i.message.includes('no tiene tareas atómicas'),
-      ),
-    ).toBe(true)
-
-    const issues = validateWbs(parseWbs(SAMPLE))
-    expect(issues.some((i) => i.message.includes('sin ID'))).toBe(true)
-
-    const emptyTitle = validateWbs(parseWbs('## Hito 1 — X\n\n- [ ] t01 —\n'))
-    expect(emptyTitle.some((i) => i.message.includes('sin título'))).toBe(true)
-  })
-})
-
 describe('markLeafDone', () => {
   test('flips the checkbox and preserves everything else', () => {
     const result = markLeafDone(SAMPLE, 't01')
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.text).toContain('- [x] t01 — Set up repo')
+      expect(result.text).toContain(
+        '- [x] t01 — Set up repo · `bun test` verde',
+      )
       expect(result.text).toContain('## Hito 2 — UI')
-      expect(result.text).toContain('- [ ] t03 — Endpoint list')
+      expect(result.text).toContain(
+        '- [ ] t03 — Endpoint list · GET /api devuelve 200',
+      )
     }
   })
 
@@ -107,21 +110,50 @@ describe('markLeafDone', () => {
 })
 
 describe('addLeaf', () => {
-  test("appends after the milestone's last leaf with the next id", () => {
-    const result = addLeaf(SAMPLE, 2, 'New task', 'with detail\nover two lines')
+  test('appends one line with the next id, after the milestone last leaf', () => {
+    const result = addLeaf(SAMPLE, 2, 'New task', 'la suite pasa')
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.id).toBe('t05')
-      expect(result.text).toContain('- [ ] t05 — New task')
+      expect(result.text).toContain('- [ ] t05 — New task · la suite pasa')
       expect(result.text.indexOf('- [ ] t05')).toBeGreaterThan(
         result.text.indexOf('- [ ] t04'),
       )
-      expect(result.text).toContain('  with detail')
     }
   })
 
+  test('a leaf needs its check', () => {
+    const result = addLeaf(SAMPLE, 2, 'New task', '   ')
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toContain('check')
+  })
+
   test('rejects unknown milestone numbers', () => {
-    expect(addLeaf(SAMPLE, 9, 'x')).toMatchObject({ ok: false })
+    expect(addLeaf(SAMPLE, 9, 'x', 'y')).toMatchObject({ ok: false })
+  })
+})
+
+describe('milestoneContext', () => {
+  test('keeps the milestone prose and drops leaves, detail and design', () => {
+    const text = [
+      '## Hito 1 — X',
+      '',
+      '**Por qué este hito primero.** Riesgo de distribución.',
+      '',
+      '- [ ] t01 — A · check',
+      '  detalle viejo que se migra',
+      '- [x] t02 — B · check',
+      '',
+      '## Diseño',
+      '',
+      'Contratos cerrados.',
+    ].join('\n')
+    const context = milestoneContext(text)
+    expect(context).toContain('Por qué este hito primero')
+    expect(context).not.toContain('t01')
+    expect(context).not.toContain('detalle viejo')
+    expect(context).not.toContain('Contratos cerrados.')
+    expect(context).not.toContain('## Hito 1')
   })
 })
 
@@ -130,11 +162,11 @@ describe('currentMilestone and nextLeafId', () => {
     const doc = parseWbs(SAMPLE)
     expect(currentMilestone(doc)?.title).toBe('Foundation')
     const done = parseWbs(
-      '## Hito 1 — X\n\n- [x] t01 — a\n\n## Hito 2 — Y\n\n- [ ] t02 — b\n',
+      '## Hito 1 — X\n\n- [x] t01 — a · c\n\n## Hito 2 — Y\n\n- [ ] t02 — b · c\n',
     )
     expect(currentMilestone(done)?.title).toBe('Y')
     expect(
-      currentMilestone(parseWbs('## Hito 1 — X\n\n- [x] t01 — a\n')),
+      currentMilestone(parseWbs('## Hito 1 — X\n\n- [x] t01 — a · c\n')),
     ).toBeNull()
   })
 

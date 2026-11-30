@@ -46,21 +46,42 @@ Pair se adapta a las preferencias del usuario mediante cuatro parámetros config
 - **Dinámica:** Se descompone el proyecto en una estructura de trabajo (Work Breakdown Structure). Al igual que en la Fase 1, no existen plantillas rígidas: el formato surge de la conversación o de una _skill_ del usuario.
 - **Validación cruzada:** Por defecto escribe el humano y valida la IA, con opción de delegar la redacción a la IA para validación humana.
 - **Desglose incremental (_rolling wave_):** La WBS no se genera de una. En cada pasada se desglosa el **próximo hito** con sus tareas atómicas; el horizonte grueso del proyecto vive en el PRD, no en la WBS. `/pair:wbs` desglosa un hito y `/pair:wbs 3` pide una ventana de tres. Un hito no tiene archivo en `.pair/wbs/` hasta que se lo desglosa: nada de cascarones vacíos que envejecen y mienten sobre el plan.
-- **Invariantes mínimas de la WBS:** Para que las fases siguientes funcionen de forma autónoma y _stateless_, la WBS debe cumplir cuatro reglas:
-  1. **Jerarquía mínima de 2 niveles:** Hitos → Tareas atómicas (se permiten niveles intermedios adicionales, como sub-hitos).
-  2. **Ejecución exclusiva en nodos hoja:** Solo las tareas atómicas (nodos hoja) se implementan. Un hito o sub-hito se considera cerrado únicamente cuando todas sus hojas están completas.
-  3. **Atomicidad de la hoja:** Cada hoja es una unidad de foco: quien la trabaja concentra todo su esfuerzo en esa hoja y nada más. Los criterios que la definen están abajo, y son la puerta de validación de la WBS.
-  4. **Autoexplicación y estado:** Cada nodo hoja debe contener el detalle suficiente para trabajarse sin releer el PRD completo, y mantener un estado visible (`pendiente` / `completado`).
+- **Envoltura mínima de la WBS:** Un archivo por hito en `.pair/wbs/`
+  (`hito-NN.md`) más un índice. El archivo abre con `## Hito N — nombre`; los
+  sub-hitos son headings más profundos. Todo lo demás es texto libre que se
+  preserva.
+  1. **El encabezado del hito es el único lugar con prosa:** por qué este hito
+     primero, qué **no** entra y el contexto mínimo que la sesión no puede
+     adivinar. Es opcional y se carga entero al arrancar.
+  2. **Cada hoja es una línea:** `- [ ] tNN — título · check`. El `·` separa el
+     título del check y el título no lo contiene. Si el título necesita un "y",
+     son dos hojas.
+  3. **El check es lo que se valida:** una línea que responde _hecho / no hecho_
+     sin criterio subjetivo (un comando, un test, un resultado observable). Una
+     hoja sin check no es una hoja: el harness la rechaza con un error.
+  4. **El detalle técnico largo no va en la hoja:** vive en la sección
+     `## Diseño` del hito (Fase 3), que se carga entera una vez por sesión. Un
+     detalle indentado debajo de la hoja es formato viejo: se lee, pero emite un
+     warning de migración.
 
-- **Criterio de atomicidad (una hoja = una unidad de foco):** Una hoja es atómica cuando cumple los seis puntos; si falla uno, todavía no está lista para ejecutarse.
-  1. **Un solo resultado verificable:** la hoja produce un cambio observable único (un comando, una función, un test, un archivo). Si el título necesita un "y" para describirse, son dos hojas.
-  2. **Un solo motivo para tocarse:** todo lo que hay que editar pertenece a la misma responsabilidad; si hay que saltar entre módulos sin relación, falta dividir.
-  3. **Un check que responde "hecho / no hecho":** existe una verificación concreta (un test, un comando, un diff acotado) que no depende de criterio subjetivo.
-  4. **Cabe en una pasada de trabajo:** se puede implementar y revisar de una sentada, sin cambiar de contexto ni arrastrar estado mental de otra hoja.
-  5. **Un review y un commit:** entra completo en una sola revisión y, con `frecuencia_commit == por_tarea`, produce exactamente un commit.
-  6. **Autocontenida:** el detalle bajo la hoja alcanza para trabajarla sin releer el PRD completo.
+- **Por qué una línea:** de los criterios de atomicidad —un solo resultado
+  verificable, un solo motivo para tocarse, un check concreto, caber en una
+  pasada, un review y un commit— todos menos el check son consecuencias. Una
+  hoja cuyo check entra en un renglón ya no puede producir dos commits ni saltar
+  entre módulos sin relación. Por eso el criterio se escribe, no se enumera: si
+  el check no entra en un renglón, la hoja no está lista.
 
-- **Puerta de validación:** Al validar la WBS (Fase 2) cada hoja que falle algún criterio se **parte antes de aprobar**, no después. En ejecución la regla se sostiene igual: si al trabajar una hoja aparece un segundo resultado verificable, no se agranda la hoja en caliente — se propone partirla o agregar la nueva hoja como cambio menor, y el trabajo en curso se cierra con lo que ya estaba definido.
+- **Ejecución y cierre:** Solo las hojas se implementan y un hito se cierra
+  cuando todas las suyas están completas. Cada hoja mantiene su estado visible
+  (`pendiente` / `completado`) y se trabaja sin releer el PRD: alcanza con la
+  hoja, su check, el encabezado del hito y la Nota de Diseño.
+
+- **Puerta de validación:** Al validar la WBS (Fase 2) cada hoja cuyo check no
+  entre en un renglón se **parte antes de aprobar**, no después. En ejecución la
+  regla se sostiene igual: si al trabajar una hoja aparece un segundo resultado
+  verificable, no se agranda la hoja en caliente — se propone partirla o agregar
+  la nueva hoja como cambio menor, y el trabajo en curso se cierra con lo que ya
+  estaba definido.
 
 ---
 
@@ -80,7 +101,7 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
   2. **Comportamiento y casos borde:** Manejo de errores, datos vacíos, estados inválidos y decisiones ante comportamientos alternativos.
   3. **Fronteras:** Qué archivos o módulos se crean o modifican y qué responsabilidad tiene cada uno.
 - **Documentación y validación cruzada:** Sin templates fijos (surge de la conversación o de una _skill_). Uno propone el diseño del hito y el otro lo desafía y valida.
-- **Salida:** Una **Nota de Diseño del Hito** breve y persistida (como archivo o sección asociada al hito), que sirve como contrato técnico para la Fase 4.
+- **Salida:** Una **Nota de Diseño del Hito** breve y persistida (como archivo o sección asociada al hito), que sirve como contrato técnico para la Fase 4. Es también donde vive el detalle técnico largo que la hoja no carga: reglas, contratos, contratos de datos y riesgos.
 
 ---
 
@@ -91,10 +112,11 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
 #### Protocolo interno de una sesión de implementación
 
 1. **Arranque de sesión:**
-   - La IA carga únicamente el **hito actual de la WBS** como índice de hojas (ID, título y estado), la **Nota de Diseño del Hito** (si existe) y la configuración activa de Pair (junto con el `AGENTS.md` / _skills_ del proyecto). El detalle de cada hoja se carga bajo demanda con `/pair:task tNN`.
+   - La IA carga únicamente el **hito actual de la WBS**: su encabezado, las hojas como índice de una línea (ID, título, check y estado), la **Nota de Diseño del Hito** (si existe) y la configuración activa de Pair (junto con el `AGENTS.md` / _skills_ del proyecto). El resto se consulta bajo demanda con `/pair:task tNN`.
+   - **El arranque contesta qué se hace hoy.** Una línea con la hoja en curso y su check, y se detiene: no explica el mecanismo de la hoja, no propone un plan ni adelanta pasos. El humano trabaja y pregunta; ahí empieza la sesión de verdad.
    - El arranque **no repite las reglas del protocolo**: viven en la _skill_ de Pair, que Pi carga en cada comando `/pair:*`. Duplicarlas en la hidratación convertía el arranque en un muro de texto que el humano tenía que leer dos veces.
    - El PRD **no** se carga por defecto; solo se consulta bajo demanda ante dudas de negocio o alcance.
-   - Con `sesion=por_tarea`, la hidratación incluye además **la hoja de esta sesión** (ID, título y su detalle) y la sesión termina al cerrarla: la hoja siguiente va en una conversación nueva. Con `sesion=por_hito`, la conversación recorre todas las hojas del hito.
+   - Con `sesion=por_tarea`, la hidratación incluye además **la hoja de esta sesión** (ID, título y su check) y la sesión termina al cerrarla: la hoja siguiente va en una conversación nueva. Con `sesion=por_hito`, la conversación recorre todas las hojas del hito.
 
 2. **Ejecución por nodo hoja (micro-loop):**
    - **Modo `humano` (por defecto):** El humano implementa la tarea siguiendo el diseño acordado. La IA opera en modo **navegador** (responde dudas, busca referencias, actúa de _sparring_) y tiene **prohibido modificar código** sin permiso explícito. El humano puede delegar tareas puntuales a la IA si lo desea.
@@ -124,7 +146,7 @@ La WBS no es un documento estático; evoluciona junto con el proyecto mediante d
 ### Cambios menores (en caliente)
 
 - **Cuándo aplica:** Durante la Fase 3 o la Fase 4 surge la necesidad de agregar una tarea atómica no prevista (un test adicional, un _helper_, un ajuste menor) dentro del alcance del hito actual.
-- **Procedimiento:** Cualquiera de las dos partes propone la nueva tarea, la otra valida, se agrega a la WBS (y se ajusta la Nota de Diseño del Hito si corresponde) y se continúa en la misma sesión.
+- **Procedimiento:** Cualquiera de las dos partes propone la nueva hoja, la otra valida y se agrega a la WBS con su check (`/pair:change menor "Título" :: check`); el detalle técnico va a la Nota de Diseño del Hito si corresponde. Se continúa en la misma sesión.
 - **Límite:** La tarea agregada cumple el mismo criterio de atomicidad que las de la Fase 2. Si el ajuste no cabe en una sola hoja, se proponen varias hojas separadas; si además cambia el alcance, es un cambio mayor.
 
 ### Cambios mayores (cambio de alcance)

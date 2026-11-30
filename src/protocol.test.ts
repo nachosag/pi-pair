@@ -31,13 +31,36 @@ describe('WBS incremental', () => {
     expect(msg).toContain('/pair:wbs')
     expect(msg).toContain('/pair:start')
   })
+
+  test('la Fase 2 enseña el formato C: hoja de una línea con check', () => {
+    const msg = wbsPhaseMessage(false)
+    expect(msg).toContain('título · check')
+    expect(msg).toContain('sin check')
+    expect(msg).toContain("'## Diseño'")
+    expect(msg).not.toContain('detalle libre')
+  })
 })
 
 describe('Arranque de hito: estado, no reglas', () => {
   const leaves = [
-    { id: 't01', title: 'Modelo de usuario', done: true },
-    { id: 't02', title: 'Login', done: false },
-    { id: 't03', title: 'Logout', done: false },
+    {
+      id: 't01',
+      title: 'Modelo de usuario',
+      check: 'la tabla existe',
+      done: true,
+    },
+    {
+      id: 't02',
+      title: 'Login',
+      check: 'el formulario guarda',
+      done: false,
+    },
+    {
+      id: 't03',
+      title: 'Logout',
+      check: 'la sesión se cierra',
+      done: false,
+    },
   ]
   const base = { milestoneTitle: 'Autenticación', leaves, designNote: null }
   const iaConfig = {
@@ -63,27 +86,43 @@ describe('Arranque de hito: estado, no reglas', () => {
     expect(msg).toContain('sesion=por_hito')
   })
 
-  test('las hojas se indexan en una línea y el detalle va bajo demanda', () => {
+  test('las hojas se indexan en una línea con su check', () => {
     const msg = hydrationMessage({ ...base, config: iaConfig })
-    expect(msg).toContain('- [x] t01 — Modelo de usuario')
-    expect(msg).toContain('- [ ] t02 — Login')
-    expect(msg).toContain('- [ ] t03 — Logout')
+    expect(msg).toContain('- [x] t01 — Modelo de usuario · la tabla existe')
+    expect(msg).toContain('- [ ] t02 — Login · el formulario guarda')
+    expect(msg).toContain('- [ ] t03 — Logout · la sesión se cierra')
     expect(msg).toContain('/pair:task tNN')
   })
 
-  test('sesion=por_tarea suma el detalle de la hoja de esta sesión', () => {
+  test('el arranque carga el contexto del hito y no pide un plan', () => {
+    const msg = hydrationMessage({
+      ...base,
+      config: iaConfig,
+      context: '**Por qué este hito primero.** Hay un riesgo que ordena.',
+    })
+    expect(msg).toContain('Contexto del hito:')
+    expect(msg).toContain('Por qué este hito primero')
+    expect(msg).toContain('ni propongas un plan')
+  })
+
+  test('sesion=por_tarea anuncia la hoja de hoy con su check', () => {
     const msg = hydrationMessage({
       ...base,
       config: { ...iaConfig, sesion: 'por_tarea' },
-      sessionLeaf: { id: 't02', title: 'Login', detail: 'Form de login' },
+      sessionLeaf: {
+        id: 't02',
+        title: 'Login',
+        check: 'el formulario guarda',
+      },
     })
-    expect(msg).toContain('Hoja de esta sesión:')
-    expect(msg).toContain('Form de login')
+    expect(msg).toContain('Hoy: t02 — Login')
+    expect(msg).toContain('Listo cuando: el formulario guarda')
+    expect(msg).toContain('no expliques el mecanismo')
   })
 
   test('sesion=por_hito no anuncia una hoja única', () => {
     const msg = hydrationMessage({ ...base, config: iaConfig })
-    expect(msg).not.toContain('Hoja de esta sesión:')
+    expect(msg).not.toContain('Hoy:')
   })
 })
 
@@ -106,7 +145,9 @@ describe('Fase 3 opcional', () => {
         sesion: 'por_hito',
       },
       milestoneTitle: 'Autenticación',
-      leaves: [{ id: 't01', title: 'Login', done: false }],
+      leaves: [
+        { id: 't01', title: 'Login', check: 'entra y guarda', done: false },
+      ],
       designNote: null,
     })
     expect(msg).toContain('Sin Nota de Diseño del Hito')

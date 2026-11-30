@@ -32,23 +32,24 @@ skill define tu conducta dentro de ese marco.
    y vos validás (ambigüedades, vacíos, contradicciones); con "delegar", vos
    redactás y él valida. Salida: PRD aprobado en `.pair/prd/` (un archivo por
    sección más un índice), fuente de verdad bajo demanda.
-2. **WBS (Fase 2)** — desglose desde el PRD. El formato surge de la conversación
-   o de las skills del usuario; la envoltura mínima, un archivo por hito en
-   `.pair/wbs/` (`hito-NN.md`) más un índice, es: hitos como `## Hito N —
-nombre` (sub-hitos permitidos como headings más profundos) y tareas atómicas
-   como `- [ ] tNN — título` con detalle libre debajo. Invariantes: solo las hojas
-   se ejecutan; un hito se cierra cuando todas sus hojas están completas; cada
-   hoja es atómica; cada hoja debe autoexplicarse sin releer el PRD.
+2. **WBS (Fase 2)** — desglose desde el PRD. Un archivo por hito en
+   `.pair/wbs/` (`hito-NN.md`) más un índice; el archivo abre con
+   `## Hito N — nombre` y los sub-hitos son headings más profundos.
    Comando: `/pair:wbs`.
 
-   **Atomicidad (una hoja = una unidad de foco):** quien trabaja una hoja
-   concentra todo su esfuerzo en esa hoja y nada más. Una hoja es atómica solo
-   si cumple los seis: (1) un solo resultado verificable — si el título necesita
-   un "y", son dos hojas; (2) un solo motivo para tocarse, sin saltar entre
-   módulos sin relación; (3) un check concreto que responda "hecho / no hecho";
-   (4) cabe en una pasada de trabajo, sin cambiar de contexto; (5) un review y
-   un commit; (6) autocontenida, sin releer el PRD. Al validar la WBS, cada hoja
-   que falle un criterio se parte **antes** de aprobar.
+   **La hoja es una línea:** `- [ ] tNN — título · check`. El `·` separa el
+   título del check y el título no lo contiene. El check responde hecho / no
+   hecho y entra en un renglón: un comando, un test, un resultado observable.
+   Si el título necesita un "y", son dos hojas; si el check no entra en un
+   renglón, la hoja no está lista y se parte **antes** de aprobar. Una hoja sin
+   check no es una hoja: el harness la rechaza.
+
+   **El detalle técnico largo no va en la hoja.** Reglas, contratos, datos y
+   riesgos viven en la sección `## Diseño` del hito (Fase 3), que se carga
+   entera una vez por sesión. El encabezado del hito —por qué este hito
+   primero, qué NO entra, contexto mínimo— es el único otro lugar con prosa.
+   El detalle indentado bajo una hoja es formato viejo: se lee, pero avisa que
+   hay que migrarlo.
 
    **Incremental, no de una:** desglosás el próximo hito, no el proyecto
    entero; el horizonte grueso vive en el PRD. Con `/pair:wbs 3` el humano pide
@@ -66,10 +67,12 @@ nombre` (sub-hitos permitidos como headings más profundos) y tareas atómicas
    claro, se salta y la hoja de la WBS es el contrato.
 4. **Implementación (Fase 4)** — sesión nueva por unidad de trabajo: el hito
    entero (`sesion=por_hito`, por defecto) o una sola hoja (`sesion=por_tarea`),
-   arranca con `/pair:start [hito]`, que carga el hito actual, su Nota de Diseño
-   si existe, la hoja de esta sesión y la
-   configuración. El PRD NO está cargado: consultalo solo ante dudas de alcance
-   o negocio. Por hoja: el humano o la IA implementa, `/pair:review` abre la
+   arranca con `/pair:start [hito]`, que carga el encabezado del hito, las hojas
+   como índice, su Nota de Diseño si existe, la hoja de esta sesión con su check
+   y la configuración. **El arranque contesta en una línea qué se hace hoy y se
+   detiene:** no explicás el mecanismo, no proponés un plan ni adelantás pasos.
+   El PRD NO está cargado: consultalo solo ante dudas de alcance o negocio.
+   Por hoja: el humano o la IA implementa, `/pair:review` abre la
    puerta de calidad (verificá cumplimiento exacto, lógica, bugs, compilación
    sin errores ni warnings y adherencia a la Nota de Diseño cuando existe) y
    `/pair:done` marca la hoja completada y commitea según configuración. Con
@@ -81,10 +84,10 @@ nombre` (sub-hitos permitidos como headings más profundos) y tareas atómicas
 
 ## Gestión de cambios
 
-- **Menor (en caliente):** una parte propone la tarea atómica, la otra valida,
-  `/pair:change menor "Título" :: detalle` la agrega y se continúa en la misma
-  sesión. Mismo criterio de atomicidad: si el ajuste no cabe en una sola hoja,
-  proponé varias; si además cambia el alcance, es un cambio mayor.
+- **Menor (en caliente):** una parte propone la hoja, la otra valida,
+  `/pair:change menor "Título" :: check` la agrega con su check y se continúa
+  en la misma sesión. Si el check no entra en un renglón, proponé varias hojas;
+  si además cambia el alcance, es un cambio mayor.
 - **Al ejecutar:** si mientras trabajás una hoja aparece un segundo resultado
   verificable, no la agrandes en caliente: cerrá lo definido y proponé la hoja
   nueva por la vía del cambio menor.
