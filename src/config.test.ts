@@ -112,7 +112,9 @@ describe('configuración de sesión', () => {
 })
 
 describe('combos de configuración', () => {
-  const HUMANO_BASE: PairConfig = {
+  // Cada base arranca con los valores del combo contrario: si el combo no los
+  // pisara todos, el test lo ve.
+  const BASE_FOR_HUMANO_COMBO: PairConfig = {
     implementador: 'ia',
     frecuencia_commit: 'por_hito',
     modo_commit: 'off',
@@ -121,7 +123,7 @@ describe('combos de configuración', () => {
     sesion: 'por_hito',
   }
 
-  const IA_BASE: PairConfig = {
+  const BASE_FOR_IA_COMBO: PairConfig = {
     implementador: 'humano',
     frecuencia_commit: 'por_tarea',
     modo_commit: 'auto',
@@ -131,7 +133,7 @@ describe('combos de configuración', () => {
   }
 
   test('combo=humano expande implementador, frecuencias y sesión', () => {
-    const result = applyConfigArgs(HUMANO_BASE, ['combo=humano'])
+    const result = applyConfigArgs(BASE_FOR_HUMANO_COMBO, ['combo=humano'])
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.config).toEqual({
@@ -146,7 +148,7 @@ describe('combos de configuración', () => {
   })
 
   test('combo=ia expande implementador, frecuencias y sesión', () => {
-    const result = applyConfigArgs(IA_BASE, ['combo=ia'])
+    const result = applyConfigArgs(BASE_FOR_IA_COMBO, ['combo=ia'])
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.config).toEqual({
@@ -161,7 +163,10 @@ describe('combos de configuración', () => {
   })
 
   test('una clave posterior al combo le pisa el valor', () => {
-    const result = applyConfigArgs(IA_BASE, ['combo=ia', 'sesion=por_tarea'])
+    const result = applyConfigArgs(BASE_FOR_IA_COMBO, [
+      'combo=ia',
+      'sesion=por_tarea',
+    ])
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.config.sesion).toBe('por_tarea')
@@ -172,13 +177,30 @@ describe('combos de configuración', () => {
   })
 
   test('un combo posterior pisa las claves que ya se habían seteado', () => {
-    const result = applyConfigArgs(IA_BASE, ['sesion=por_tarea', 'combo=ia'])
+    const result = applyConfigArgs(BASE_FOR_IA_COMBO, [
+      'sesion=por_tarea',
+      'combo=ia',
+    ])
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.config.sesion).toBe('por_hito')
   })
 
+  test('un combo posterior a otro combo pisa sus valores', () => {
+    const result = applyConfigArgs(BASE_FOR_IA_COMBO, [
+      'combo=ia',
+      'combo=humano',
+    ])
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.config.implementador).toBe('humano')
+      expect(result.config.frecuencia_commit).toBe('por_tarea')
+      expect(result.config.frecuencia_push).toBe('por_tarea')
+      expect(result.config.sesion).toBe('por_tarea')
+    }
+  })
+
   test('un combo inválido se rechaza nombrando los válidos', () => {
-    const result = applyConfigArgs(IA_BASE, ['combo=mixto'])
+    const result = applyConfigArgs(BASE_FOR_IA_COMBO, ['combo=mixto'])
     expect(result.ok).toBe(false)
     if (!result.ok) {
       expect(result.errors).toEqual([
@@ -188,7 +210,7 @@ describe('combos de configuración', () => {
   })
 
   test('el combo no agrega la clave combo a la config guardada', () => {
-    const result = applyConfigArgs(IA_BASE, ['combo=humano'])
+    const result = applyConfigArgs(BASE_FOR_IA_COMBO, ['combo=humano'])
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(Object.keys(result.config).toSorted()).toEqual([

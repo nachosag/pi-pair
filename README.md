@@ -149,11 +149,11 @@ push no se intentan.
 | `combo=ia`     | `implementador=ia`, `frecuencia_commit=por_hito`, `frecuencia_push=por_hito`, `sesion=por_hito`        |
 
 El combo se expande en el lugar donde aparece y el orden manda: `/pair:config
-combo=ia sesion=por_tarea` termina en una sesión por hoja, y `/pair:config
-sesion=por_tarea combo=ia` termina por hito. `modo_commit` y `modo_push` no se
-tocan. Los combos son recomendaciones, no ataduras: después de aplicarlos podés
-pisar cualquier clave a mano, y `combo` es solo azúcar de línea de comandos (no
-es una clave de `.pair/config.json`).
+combo=ia sesion=por_tarea` termina con `sesion=por_tarea`, y `/pair:config
+sesion=por_tarea combo=ia` termina con `sesion=por_hito`. `modo_commit` y
+`modo_push` no se tocan. Los combos son recomendaciones, no ataduras: después
+de aplicarlos podés pisar cualquier clave a mano, y `combo` es solo azúcar de
+línea de comandos (no es una clave de `.pair/config.json`).
 
 ## Límites conocidos (v1)
 
