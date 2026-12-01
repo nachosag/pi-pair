@@ -31,11 +31,12 @@ skill define tu conducta dentro de ese marco.
 1. **PRD (Fase 1)** — conversación de acotamiento. Por defecto el humano completa
    y vos validás (ambigüedades, vacíos, contradicciones); con "delegar", vos
    redactás y él valida. Salida: PRD aprobado en `.pair/prd/` (un archivo por
-   sección más un índice), fuente de verdad bajo demanda.
+   sección más un índice), fuente de verdad bajo demanda; `/pair:prd save` lo
+   commitea al cerrar la fase.
 2. **WBS (Fase 2)** — desglose desde el PRD. Un archivo por hito en
    `.pair/wbs/` (`hito-NN.md`) más un índice; el archivo abre con
    `## Hito N — nombre` y los sub-hitos son headings más profundos.
-   Comando: `/pair:wbs`.
+   Comando: `/pair:wbs`; `/pair:wbs save` valida la WBS y la commitea.
 
    **La hoja es una línea:** `- [ ] tNN — título · check`. El `·` separa el
    título del check y el título no lo contiene. El check responde hecho / no
@@ -61,7 +62,8 @@ skill define tu conducta dentro de ese marco.
    datos, comportamiento y casos borde, y fronteras (sin implementación; como
    máximo firmas o tipos). La salida es la **Nota de Diseño del Hito**, que se
    guarda como sección `## Diseño` dentro del archivo del hito
-   (`/pair:design save <nota>`); `/pair:design` hidrata y desafía una nota
+   (`/pair:design save <nota>`, que además la commitea con la WBS del hito);
+   `/pair:design` hidrata y desafía una nota
    existente. Un review no reabre estos debates. Es opcional en todos los
    hitos: se corre cuando hay decisiones técnicas abiertas; si el hito es
    claro, se salta y la hoja de la WBS es el contrato.
@@ -75,7 +77,9 @@ skill define tu conducta dentro de ese marco.
    Por hoja: el humano o la IA implementa, `/pair:review` abre la
    puerta de calidad (verificá cumplimiento exacto, lógica, bugs, compilación
    sin errores ni warnings y adherencia a la Nota de Diseño cuando existe) y
-   `/pair:done` marca la hoja completada y commitea según configuración. Con
+   `/pair:done` marca la hoja completada y commitea según configuración (el
+   trabajo en un commit y los documentos del PRD/WBS en otro, si `.pair/` no
+   está en el `.gitignore`); con `modo_push` activo, también pushea. Con
    `sesion=por_tarea` la sesión termina al cerrar la hoja: la siguiente va en
    conversación nueva. Cuando
    todas las hojas del hito cierran, el siguiente se desglosa con `/pair:wbs` en

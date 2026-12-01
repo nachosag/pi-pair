@@ -15,14 +15,30 @@
 
 ## 2. Configuración
 
-Pair se adapta a las preferencias del usuario mediante cuatro parámetros configurables (a nivel global o por proyecto):
+Pair se adapta a las preferencias del usuario mediante seis parámetros configurables (a nivel global o por proyecto):
 
 | Parámetro               | Opciones                  | Por defecto | Descripción                                                                                                                               |
 | :---------------------- | :------------------------ | :---------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
 | **`implementador`**     | `humano` / `ia`           | `humano`    | Define quién escribe el código durante la Fase 4.                                                                                         |
 | **`frecuencia_commit`** | `por_tarea` / `por_hito`  | `por_tarea` | Define en qué momento del ciclo se realiza el commit en el repositorio.                                                                   |
 | **`modo_commit`**       | `auto` / `manual` / `off` | `auto`      | `auto`: la IA commitea automáticamente.<br>`manual`: la IA solicita permiso antes de commitear.<br>`off`: el humano gestiona los commits. |
+| **`frecuencia_push`**   | `por_tarea` / `por_hito`  | `por_tarea` | En qué momento se pushea la rama. Es independiente de la frecuencia de commit.                                                            |
+| **`modo_push`**         | `auto` / `manual` / `off` | `off`       | `auto`: la IA pushea automáticamente.<br>`manual`: pide permiso antes de pushear.<br>`off`: el humano decide cuándo publicar.             |
 | **`sesion`**            | `por_hito` / `por_tarea`  | `por_hito`  | Define la unidad de trabajo de una sesión de Fase 4: el hito entero en una conversación, o una sola hoja por conversación.                |
+
+Los documentos del protocolo (`.pair/`: PRD, WBS y la Nota de Diseño, que vive
+en el archivo del hito) van en su **propio commit**, nunca mezclados con el
+código: cada cierre produce hasta dos, `pair: …` para el trabajo y
+`docs(pair): PRD | WBS — …` para los documentos. Además de los cierres según
+`frecuencia_commit`, cada fase se puede guardar en el momento con `/pair:prd
+save`, `/pair:wbs save` y `/pair:design save <nota>`: guardar es una acción
+explícita, así que no espera a la frecuencia, pero sí respeta `modo_commit`. Si
+el proyecto tiene `.pair/` en su `.gitignore`, el commit de docs no se hace y
+nada se fuerza: la decisión del proyecto manda. Un commit de trabajo fallido
+frena los docs y el push: nadie publica una rama cuyo trabajo no se commiteó.
+El remoto sigue la precedencia de git (`remote.pushDefault`, después
+`branch.<rama>.remote`, después `origin`); con varios remotos y sin `origin` se
+niega en vez de adivinar.
 
 ---
 
@@ -36,7 +52,7 @@ Pair se adapta a las preferencias del usuario mediante cuatro parámetros config
 - **Validación cruzada:**
   - _Por defecto:_ El humano completa el PRD y la IA lo valida (buscando ambigüedades, vacíos o contradicciones).
   - _Delegado:_ La IA redacta el PRD y el humano lo valida y ajusta.
-- **Salida:** Documento **PRD** aprobado. Queda en el repositorio como fuente de verdad **bajo demanda**.
+- **Salida:** Documento **PRD** aprobado. Queda en el repositorio como fuente de verdad **bajo demanda**. Con `/pair:prd save` se commitea ahí mismo, al cerrar la fase: no hace falta esperar al primer cierre de hoja.
 
 ---
 
@@ -45,6 +61,7 @@ Pair se adapta a las preferencias del usuario mediante cuatro parámetros config
 - **Sesión:** Nueva conversación a partir del PRD aprobado.
 - **Dinámica:** Se descompone el proyecto en una estructura de trabajo (Work Breakdown Structure). Al igual que en la Fase 1, no existen plantillas rígidas: el formato surge de la conversación o de una _skill_ del usuario.
 - **Validación cruzada:** Por defecto escribe el humano y valida la IA, con opción de delegar la redacción a la IA para validación humana.
+- **Cierre de fase:** `/pair:wbs save` valida y commitea la WBS. Se niega si algún hito tiene invariantes rotas: una WBS inválida no se guarda.
 - **Desglose incremental (_rolling wave_):** La WBS no se genera de una. En cada pasada se desglosa el **próximo hito** con sus tareas atómicas; el horizonte grueso del proyecto vive en el PRD, no en la WBS. `/pair:wbs` desglosa un hito y `/pair:wbs 3` pide una ventana de tres. Un hito no tiene archivo en `.pair/wbs/` hasta que se lo desglosa: nada de cascarones vacíos que envejecen y mienten sobre el plan.
 - **Envoltura mínima de la WBS:** Un archivo por hito en `.pair/wbs/`
   (`hito-NN.md`) más un índice. El archivo abre con `## Hito N — nombre`; los
@@ -101,7 +118,7 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
   2. **Comportamiento y casos borde:** Manejo de errores, datos vacíos, estados inválidos y decisiones ante comportamientos alternativos.
   3. **Fronteras:** Qué archivos o módulos se crean o modifican y qué responsabilidad tiene cada uno.
 - **Documentación y validación cruzada:** Sin templates fijos (surge de la conversación o de una _skill_). Uno propone el diseño del hito y el otro lo desafía y valida.
-- **Salida:** Una **Nota de Diseño del Hito** breve y persistida (como archivo o sección asociada al hito), que sirve como contrato técnico para la Fase 4. Es también donde vive el detalle técnico largo que la hoja no carga: reglas, contratos, contratos de datos y riesgos.
+- **Salida:** Una **Nota de Diseño del Hito** breve y persistida (como archivo o sección asociada al hito), que sirve como contrato técnico para la Fase 4. Es también donde vive el detalle técnico largo que la hoja no carga: reglas, contratos, contratos de datos y riesgos. `/pair:design save <nota>` la guarda y la commitea con la WBS del hito.
 
 ---
 
@@ -130,11 +147,13 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
 
 4. **Cierre de tarea:**
    - Aprobado el review, se marca el nodo hoja como completado en la WBS.
-   - Si `frecuencia_commit == por_tarea`, se ejecuta el commit según el `modo_commit` configurado.
+   - Si `frecuencia_commit == por_tarea`, se ejecutan los commits según el `modo_commit` configurado: primero el del trabajo y después el de los documentos (PRD y WBS).
+   - Si `frecuencia_push == por_tarea`, la rama se pushea según el `modo_push` configurado.
 
 5. **Cierre de hito:**
    - Al completar todos los nodos hoja del hito, se realiza una verificación rápida de integración del conjunto.
-   - Si `frecuencia_commit == por_hito`, se ejecuta el commit según el `modo_commit` configurado.
+   - Si `frecuencia_commit == por_hito`, se ejecutan los commits según el `modo_commit` configurado (trabajo y, aparte, documentos).
+   - Si `frecuencia_push == por_hito`, la rama se pushea según el `modo_push` configurado.
    - Se cierra la sesión. El hito siguiente se desglosa primero con `/pair:wbs` en una sesión nueva (Fase 2) y después arranca su Fase 4; si tiene decisiones técnicas abiertas, pasa antes por la Fase 3.
 
 ---

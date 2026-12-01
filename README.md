@@ -7,7 +7,7 @@ estado persistente y review cruzado en cada artefacto.
 
 El protocolo completo está especificado en [`workflow.md`](./workflow.md); este
 paquete lo hace cumplir: bloqueo real de herramientas, hidratación de sesiones y
-commits según configuración.
+commits y pushes según configuración.
 
 ## Instalación
 
@@ -52,15 +52,17 @@ su contenido no llega a la sesión.
 
 1. **Fase 1 — PRD** (`/pair:prd`): sesión dedicada al acotamiento. Por defecto
    el humano escribe y la IA valida; con `/pair:prd delegar` se invierte.
+   `/pair:prd save` cierra la fase y commitea el PRD, sin esperar al primer
+   cierre de hoja.
 2. **Fase 2 — WBS** (`/pair:wbs`, `/pair:wbs 3` para una ventana): desglose
    incremental, un hito por vez, con hojas de una línea (`título · check`) y el
    detalle técnico en la Nota de Diseño del hito. Una hoja sin check es un
-   error, no un estilo.
+   error, no un estilo. `/pair:wbs save` commitea la WBS ya validada.
 3. **Fase 3 — Diseño técnico** (`/pair:design [hito]`, opcional): resuelve
    contratos, casos borde y fronteras cuando el hito los tiene abiertos, antes
    de programar;
    `/pair:design save <nota>` persiste la Nota de Diseño dentro del archivo del
-   hito.
+   hito y la commitea con la WBS.
 4. **Fase 4 — Implementación** (`/pair:start`, `/pair:task`, `/pair:review`,
    `/pair:done`): una sesión nueva por hito (o por hoja, con
    `sesion=por_tarea`); la IA carga el hito actual, su
@@ -74,7 +76,7 @@ su contenido no llega a la sesión.
 
 ```
 .pair/
-├── config.json   # implementador, frecuencia_commit, modo_commit, sesion
+├── config.json   # implementador, frecuencias y modos de commit/push, sesion
 ├── prd/          # un archivo por sección + index.md (fuente de verdad, bajo demanda)
 └── wbs/          # un hito-NN.md por hito + index.md; único estado entre sesiones
     └── hito-01.md  # '## Hito 1 — ...', hojas tNN y su sección '## Diseño'
@@ -85,9 +87,9 @@ su contenido no llega a la sesión.
 | Comando                          | Qué hace                                                                 |
 | -------------------------------- | ------------------------------------------------------------------------ |
 | `/pair:config [clave=valor ...]` | Lee o setea la configuración                                             |
-| `/pair:prd [delegar]`            | Fase 1: acotamiento y validación cruzada del PRD                         |
-| `/pair:wbs`                      | Fase 2: desglose en hojas de una línea (`título · check`)                |
-| `/pair:design [hito]`            | Fase 3: diseño del hito; `save <nota>` guarda la Nota de Diseño          |
+| `/pair:prd [delegar\|save]`      | Fase 1: PRD; `save` commitea los docs y cierra la fase                   |
+| `/pair:wbs [N\|save]`            | Fase 2: desglose en hojas de una línea; `save` commitea la WBS           |
+| `/pair:design [hito]`            | Fase 3: diseño; `save <nota>` guarda y commitea la Nota de Diseño        |
 | `/pair:start [hito]`             | Fase 4: hidrata la sesión con el hito y su Nota de Diseño (PRD excluido) |
 | `/pair:task [id]`                | Hoja en curso a implementar                                              |
 | `/pair:review [id]`              | Puerta de calidad; la lente depende de quién implementó                  |
@@ -103,9 +105,22 @@ su contenido no llega a la sesión.
   "implementador": "humano",
   "frecuencia_commit": "por_tarea",
   "modo_commit": "auto",
+  "frecuencia_push": "por_tarea",
+  "modo_push": "off",
   "sesion": "por_hito"
 }
 ```
+
+Los documentos (`.pair/`) van en su propio commit, nunca mezclados con el
+código: `docs(pair): PRD — …`, `docs(pair): WBS — …`. Podés commitearlos cuando
+cierres cada fase con `/pair:prd save`, `/pair:wbs save` y `/pair:design save`, o
+esperar al cierre de hoja/hito según `frecuencia_commit`. El push corre con su
+propia frecuencia y arranca apagado: publicar una rama es una decisión, no
+bookkeeping. El remoto se resuelve como lo hace git (`remote.pushDefault`,
+después `branch.<rama>.remote`); si hay varios remotos y ninguno es `origin`, no
+adivina: se niega y te dice cómo elegir. Con `.pair/` en el `.gitignore` del
+proyecto, el commit de docs no se hace y no se fuerza nada. Si el commit del
+trabajo falla, los docs y el push no se intentan.
 
 ## Límites conocidos (v1)
 
