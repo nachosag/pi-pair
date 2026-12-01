@@ -51,6 +51,27 @@ const ALLOWED: Record<keyof PairConfig, readonly string[]> = {
 
 const CONFIG_KEYS = Object.keys(ALLOWED) as (keyof PairConfig)[]
 
+/**
+ * Shorthands accepted only on the command line (never in .pair/config.json):
+ * each one expands in place to a full preset of the configurable keys.
+ */
+const COMBOS: Record<string, Partial<PairConfig>> = {
+  humano: {
+    implementador: 'humano',
+    frecuencia_commit: 'por_tarea',
+    frecuencia_push: 'por_tarea',
+    sesion: 'por_tarea',
+  },
+  ia: {
+    implementador: 'ia',
+    frecuencia_commit: 'por_hito',
+    frecuencia_push: 'por_hito',
+    sesion: 'por_hito',
+  },
+}
+
+const COMBO_OPTIONS = Object.keys(COMBOS)
+
 export function configPath(root: string): string {
   return path.join(root, PAIR_DIR, CONFIG_FILE)
 }
@@ -172,8 +193,20 @@ export function applyConfigArgs(base: PairConfig, args: string[]): LoadResult {
       errors.push(`formato esperado clave=valor, recibí ${JSON.stringify(arg)}`)
       continue
     }
-    const key = arg.slice(0, eq) as keyof PairConfig
+    const rawKey = arg.slice(0, eq)
     const value = arg.slice(eq + 1)
+    if (rawKey === 'combo') {
+      const combo = COMBOS[value]
+      if (combo === undefined) {
+        errors.push(
+          `combo debe ser uno de: ${COMBO_OPTIONS.join(' | ')} (recibí ${JSON.stringify(value)})`,
+        )
+        continue
+      }
+      Object.assign(config, combo)
+      continue
+    }
+    const key = rawKey as keyof PairConfig
     if (!CONFIG_KEYS.includes(key)) {
       errors.push(
         `clave desconocida: ${key} (válidas: ${CONFIG_KEYS.join(', ')})`,

@@ -139,6 +139,22 @@ en el `.gitignore` del proyecto, el commit de docs no se hace y no se fuerza
 nada. Si el commit del trabajo falla o lo rechazás en modo manual, los docs y el
 push no se intentan.
 
+### Combos en `/pair:config`
+
+`/pair:config` acepta dos atajos que fijan cuatro claves de una:
+
+| Combo          | Qué fija                                                                                               |
+| :------------- | :----------------------------------------------------------------------------------------------------- |
+| `combo=humano` | `implementador=humano`, `frecuencia_commit=por_tarea`, `frecuencia_push=por_tarea`, `sesion=por_tarea` |
+| `combo=ia`     | `implementador=ia`, `frecuencia_commit=por_hito`, `frecuencia_push=por_hito`, `sesion=por_hito`        |
+
+El combo se expande en el lugar donde aparece y el orden manda: `/pair:config
+combo=ia sesion=por_tarea` termina en una sesión por hoja, y `/pair:config
+sesion=por_tarea combo=ia` termina por hito. `modo_commit` y `modo_push` no se
+tocan. Los combos son recomendaciones, no ataduras: después de aplicarlos podés
+pisar cualquier clave a mano, y `combo` es solo azúcar de línea de comandos (no
+es una clave de `.pair/config.json`).
+
 ## Límites conocidos (v1)
 
 - En modo navegador, ambos shells (`bash` y `powershell`) siguen activos: la IA

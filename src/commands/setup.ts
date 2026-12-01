@@ -47,6 +47,8 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
     description: 'Pair: leer o setear configuración (clave=valor ...)',
     getArgumentCompletions: (prefix: string) => {
       const options = [
+        'combo=humano',
+        'combo=ia',
         'implementador=humano',
         'implementador=ia',
         'frecuencia_commit=por_tarea',

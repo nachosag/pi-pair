@@ -43,6 +43,23 @@ que trackea un ref local (`.`) también: no se publica donde la rama nunca
 apuntó. Un cierre de fase (`/pair:prd save`, `/pair:wbs save`,
 `/pair:design save`) que commitea también pushea según `modo_push`.
 
+### Combos recomendados
+
+`/pair:config` acepta dos atajos que fijan cuatro claves juntas:
+
+- **`combo=humano`**: `implementador=humano`, `frecuencia_commit=por_tarea`,
+  `frecuencia_push=por_tarea`, `sesion=por_tarea`.
+- **`combo=ia`**: `implementador=ia`, `frecuencia_commit=por_hito`,
+  `frecuencia_push=por_hito`, `sesion=por_hito`.
+
+El combo se expande en el lugar donde aparece en la línea de comandos y el
+orden manda: una clave posterior lo pisa, y un combo posterior pisa las claves
+ya seteadas. `modo_commit` y `modo_push` no se tocan. Los combos son
+**recomendaciones, no ataduras**: son un punto de partida y cada clave se puede
+personalizar después. `combo` es azúcar de línea de comandos, no una clave de
+`.pair/config.json`: un `config.json` con `combo` se rechaza como clave
+desconocida.
+
 ---
 
 ## 3. Fases del Flujo de Trabajo
