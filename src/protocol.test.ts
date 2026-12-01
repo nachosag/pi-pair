@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { DEFAULT_CONFIG } from './config.ts'
 import {
   designPhaseMessage,
   hydrationMessage,
@@ -64,10 +65,8 @@ describe('Arranque de hito: estado, no reglas', () => {
   ]
   const base = { milestoneTitle: 'Autenticación', leaves, designNote: null }
   const iaConfig = {
+    ...DEFAULT_CONFIG,
     implementador: 'ia' as const,
-    frecuencia_commit: 'por_tarea' as const,
-    modo_commit: 'auto' as const,
-    sesion: 'por_hito' as const,
   }
 
   test('el arranque no repite las reglas que ya viven en la skill', () => {
@@ -139,10 +138,8 @@ describe('Fase 3 opcional', () => {
   test('sin Nota de Diseño la hidratación no exige pasar por la Fase 3', () => {
     const msg = hydrationMessage({
       config: {
+        ...DEFAULT_CONFIG,
         implementador: 'ia',
-        frecuencia_commit: 'por_tarea',
-        modo_commit: 'auto',
-        sesion: 'por_hito',
       },
       milestoneTitle: 'Autenticación',
       leaves: [

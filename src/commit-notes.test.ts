@@ -1,0 +1,173 @@
+import { describe, expect, test } from 'bun:test'
+import { execFile } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+
+import { closeGitNotes, commitDocsNow } from './commit-notes.ts'
+import { DEFAULT_CONFIG, PAIR_PRD_DIR } from './config.ts'
+
+const exec = promisify(execFile)
+
+async function gitOut(cwd: string, args: string[]): Promise<string> {
+  const { stdout } = await exec('git', args, { cwd })
+  return stdout.trim()
+}
+
+function tmpDir(prefix: string): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+}
+
+async function newRepo(): Promise<string> {
+  const root = tmpDir('pair-notes-')
+  await gitOut(root, ['init', '-q'])
+  await gitOut(root, ['symbolic-ref', 'HEAD', 'refs/heads/main'])
+  await gitOut(root, ['config', 'user.email', 'pair@test.local'])
+  await gitOut(root, ['config', 'user.name', 'Pair Test'])
+  await gitOut(root, ['config', 'commit.gpgsign', 'false'])
+  fs.mkdirSync(path.join(root, '.pair', 'wbs'), { recursive: true })
+  fs.mkdirSync(path.join(root, '.pair', 'prd'), { recursive: true })
+  fs.writeFileSync(
+    path.join(root, '.pair', 'prd', 'index.md'),
+    '# PRD\n',
+    'utf8',
+  )
+  fs.writeFileSync(
+    path.join(root, '.pair', 'wbs', 'hito-01.md'),
+    '## Hito 1 — Fundaciones\n\n- [ ] t01 — Algo · el algo existe\n',
+    'utf8',
+  )
+  fs.writeFileSync(path.join(root, 'app.ts'), 'export const a = 1\n', 'utf8')
+  await gitOut(root, ['add', '-A'])
+  await gitOut(root, ['commit', '-qm', 'init'])
+  return root
+}
+
+/** Minimal command context: records every confirmation the notes ask for. */
+function fakeCtx(root: string, answer = true): { ctx: never; asked: string[] } {
+  const asked: string[] = []
+  const ctx = {
+    cwd: root,
+    ui: {
+      confirm: async (_title: string, message: string) => {
+        asked.push(message)
+        return answer
+      },
+      notify: async () => {},
+    },
+  }
+  return { ctx: ctx as never, asked }
+}
+
+describe('notas de cierre', () => {
+  test('un commit de trabajo fallido frena docs y push', async () => {
+    const root = await newRepo()
+    const remote = tmpDir('pair-remote-')
+    try {
+      await gitOut(remote, ['init', '-q', '--bare'])
+      await gitOut(root, ['remote', 'add', 'origin', remote])
+      fs.writeFileSync(
+        path.join(root, '.git', 'hooks', 'pre-commit'),
+        '#!/bin/sh\nexit 1\n',
+        { mode: 0o755 },
+      )
+      fs.appendFileSync(path.join(root, 'app.ts'), 'export const b = 2\n')
+      fs.appendFileSync(
+        path.join(root, '.pair', 'wbs', 'hito-01.md'),
+        '- [ ] t02 — Otra · existe\n',
+      )
+      const head = await gitOut(root, ['rev-parse', 'HEAD'])
+      const { ctx } = fakeCtx(root)
+      const notes = await closeGitNotes(
+        ctx,
+        { ...DEFAULT_CONFIG, modo_push: 'auto', frecuencia_push: 'por_tarea' },
+        {
+          frequency: 'por_tarea',
+          workMessage: 'pair: t01 — Algo',
+          docsSubject: 'hito 1, t01 completada',
+        },
+      )
+      expect(notes.join('\n')).toContain('Commit falló')
+      expect(notes.join('\n')).toContain('Docs y push salteados')
+      expect(notes.join('\n')).not.toContain('Docs:')
+      expect(notes.join('\n')).not.toContain('Push')
+      expect(await gitOut(root, ['rev-parse', 'HEAD'])).toBe(head)
+      expect(
+        await gitOut(remote, ['for-each-ref', '--format=%(refname)']),
+      ).toBe('')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+
+  test('sin nada para commitear, la confirmación de docs no aparece', async () => {
+    const root = await newRepo()
+    try {
+      const { ctx, asked } = fakeCtx(root)
+      const note = await commitDocsNow(
+        ctx,
+        { ...DEFAULT_CONFIG, modo_commit: 'manual' },
+        'hito 1',
+        [PAIR_PRD_DIR],
+      )
+      expect(note).toBe('Docs salteado: sin cambios en .pair/.')
+      expect(asked).toEqual([])
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test('la confirmación de docs muestra el mensaje real y los paths', async () => {
+    const root = await newRepo()
+    try {
+      fs.appendFileSync(
+        path.join(root, '.pair', 'prd', 'index.md'),
+        'nueva sección\n',
+      )
+      const { ctx, asked } = fakeCtx(root)
+      const note = await commitDocsNow(
+        ctx,
+        { ...DEFAULT_CONFIG, modo_commit: 'manual' },
+        '',
+        [PAIR_PRD_DIR],
+      )
+      expect(asked).toHaveLength(1)
+      expect(asked[0]).toContain('docs(pair): PRD')
+      expect(asked[0]).toContain('.pair/prd')
+      expect(note).toContain('Docs:')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test('la confirmación de push nombra el remoto elegido', async () => {
+    const root = await newRepo()
+    const remote = tmpDir('pair-remote-')
+    try {
+      await gitOut(remote, ['init', '-q', '--bare'])
+      await gitOut(root, ['remote', 'add', 'origin', remote])
+      const { ctx, asked } = fakeCtx(root)
+      const notes = await closeGitNotes(
+        ctx,
+        {
+          ...DEFAULT_CONFIG,
+          modo_commit: 'off',
+          modo_push: 'manual',
+          frecuencia_push: 'por_tarea',
+        },
+        {
+          frequency: 'por_tarea',
+          workMessage: 'pair: t01 — Algo',
+          docsSubject: 'hito 1, t01 completada',
+        },
+      )
+      expect(asked.join('\n')).toContain('origin')
+      expect(notes.join('\n')).toContain('Push a origin')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+})

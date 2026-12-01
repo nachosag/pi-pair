@@ -3,11 +3,12 @@ import type {
   ExtensionCommandContext,
 } from '@earendil-works/pi-coding-agent'
 
-import type { ModoCommit, PairConfig } from '../config.ts'
+import type { PairConfig } from '../config.ts'
 import type { PairSessionState } from '../state.ts'
 
 import { disableNavigatorMode, enableNavigatorMode } from '../blocking.ts'
-import { gitCommit, gitDiffStat } from '../git.ts'
+import { closeGitNotes } from '../commit-notes.ts'
+import { gitDiffStat } from '../git.ts'
 import {
   milestoneCloseMessage,
   reviewAiImplementedNotice,
@@ -34,23 +35,6 @@ function resolveLeaf(
   }
   const milestone = mf.doc.milestones[0]
   return milestone ? (pendingLeaves(milestone)[0] ?? null) : null
-}
-
-/** Commit per modo_commit (auto | manual | off). Returns a human-readable note. */
-async function commitPerMode(
-  ctx: ExtensionCommandContext,
-  message: string,
-  modo: ModoCommit,
-): Promise<string> {
-  if (modo === 'off') return 'Commits off: gestioná el commit vos.'
-  if (modo === 'manual') {
-    const ok = await ctx.ui.confirm('Commit de Pair', `¿Commiteo "${message}"?`)
-    if (!ok) return 'Commit salteado (modo manual).'
-  }
-  const result = await gitCommit(ctx.cwd, message)
-  return result.ok
-    ? `Commit: ${result.output.split('\n')[0] ?? result.output}`
-    : `Commit falló: ${result.output}`
 }
 
 export function registerQualityCommands(
@@ -130,14 +114,11 @@ export function registerQualityCommands(
       }
       state.currentLeafId = null
       state.leafImplementer.delete(leaf.id)
-      let note = ''
-      if (cfg.config.frecuencia_commit === 'por_tarea') {
-        note = await commitPerMode(
-          ctx,
-          `pair: ${leaf.id} — ${leaf.title}`,
-          cfg.config.modo_commit,
-        )
-      }
+      const notes = await closeGitNotes(ctx, cfg.config, {
+        frequency: 'por_tarea',
+        workMessage: `pair: ${leaf.id} — ${leaf.title}`,
+        docsSubject: `hito ${mf.number}, ${leaf.id} completada`,
+      })
       const remaining = pendingLeaves(milestone).length - 1
       const milestoneNote =
         remaining === 0
@@ -146,7 +127,7 @@ export function registerQualityCommands(
             ? ' Cerrá esta sesión: la hoja siguiente va en una conversación nueva con /pair:start.'
             : ` Hojas pendientes del hito: ${remaining}.`
       ctx.ui.notify(
-        `${leaf.id} completada en la WBS.${milestoneNote}${note ? ` ${note}` : ''}`,
+        `${leaf.id} completada en la WBS.${milestoneNote}${notes.length > 0 ? ` ${notes.join(' ')}` : ''}`,
         'info',
       )
     },
@@ -178,18 +159,15 @@ export function registerQualityCommands(
       pi.sendUserMessage(
         milestoneCloseMessage(milestone.title, milestone.leaves.length),
       )
-      let note = ''
-      if (cfg.config.frecuencia_commit === 'por_hito') {
-        note = await commitPerMode(
-          ctx,
-          `pair: cierre del hito "${milestone.title}"`,
-          cfg.config.modo_commit,
-        )
-      }
+      const notes = await closeGitNotes(ctx, cfg.config, {
+        frequency: 'por_hito',
+        workMessage: `pair: cierre del hito "${milestone.title}"`,
+        docsSubject: `cierre del hito ${mf.number}`,
+      })
       state.milestone = null
       state.currentLeafId = null
       ctx.ui.notify(
-        `Hito "${milestone.title}" cerrado. Verificá la integración con la IA antes de seguir.${note ? ` ${note}` : ''}`,
+        `Hito "${milestone.title}" cerrado. Verificá la integración con la IA antes de seguir.${notes.length > 0 ? ` ${notes.join(' ')}` : ''}`,
         'info',
       )
     },

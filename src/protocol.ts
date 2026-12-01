@@ -10,6 +10,7 @@ function configLine(config: PairConfig): string {
   return [
     `implementador=${config.implementador}`,
     `commit=${config.frecuencia_commit}/${config.modo_commit}`,
+    `push=${config.frecuencia_push}/${config.modo_push}`,
     `sesion=${config.sesion}`,
   ].join(', ')
 }
@@ -151,13 +152,16 @@ export function designPhaseMessage(opts: {
 export function designSavedMessage(
   milestoneTitle: string,
   fileName: string,
+  gitNote?: string,
 ): string {
-  return [
+  const lines = [
     '[Pair — Nota de Diseño guardada]',
     `La Nota de Diseño del Hito "${milestoneTitle}" quedó persistida como sección '## Diseño' en ${fileName}.`,
     '',
     'Es el contrato técnico de la Fase 4: abrí la sesión de implementación con /pair:start; la nota se carga con el hito y el review la verifica.',
-  ].join('\n')
+  ]
+  if (gitNote) lines.push('', `Git: ${gitNote}`)
+  return lines.join('\n')
 }
 
 export function reviewHumanImplementedMessage(
