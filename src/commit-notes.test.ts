@@ -44,15 +44,19 @@ async function newRepo(): Promise<string> {
   return root
 }
 
-/** Minimal command context: records every confirmation the notes ask for. */
-function fakeCtx(root: string, answer = true): { ctx: never; asked: string[] } {
+/** Minimal command context: records every confirmation and replays answers. */
+function fakeCtx(
+  root: string,
+  answers: boolean[] = [],
+): { ctx: never; asked: string[] } {
   const asked: string[] = []
+  const queue = [...answers]
   const ctx = {
     cwd: root,
     ui: {
       confirm: async (_title: string, message: string) => {
         asked.push(message)
-        return answer
+        return queue.length > 0 ? (queue.shift() ?? true) : true
       },
       notify: async () => {},
     },
@@ -96,6 +100,72 @@ describe('notas de cierre', () => {
       expect(
         await gitOut(remote, ['for-each-ref', '--format=%(refname)']),
       ).toBe('')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+
+  test('rechazar el commit de trabajo en manual frena docs y push', async () => {
+    const root = await newRepo()
+    const remote = tmpDir('pair-remote-')
+    try {
+      await gitOut(remote, ['init', '-q', '--bare'])
+      await gitOut(root, ['remote', 'add', 'origin', remote])
+      fs.appendFileSync(path.join(root, 'app.ts'), 'export const b = 2\n')
+      fs.appendFileSync(
+        path.join(root, '.pair', 'wbs', 'hito-01.md'),
+        '- [ ] t02 — Otra · existe\n',
+      )
+      const head = await gitOut(root, ['rev-parse', 'HEAD'])
+      const { ctx } = fakeCtx(root, [false])
+      const notes = await closeGitNotes(
+        ctx,
+        { ...DEFAULT_CONFIG, modo_commit: 'manual', modo_push: 'auto' },
+        {
+          frequency: 'por_tarea',
+          workMessage: 'pair: t01 — Algo',
+          docsSubject: 'hito 1, t01 completada',
+        },
+      )
+      expect(notes.join('\n')).toContain('Docs y push salteados')
+      expect(await gitOut(root, ['rev-parse', 'HEAD'])).toBe(head)
+      expect(
+        await gitOut(remote, ['for-each-ref', '--format=%(refname)']),
+      ).toBe('')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+
+  test('un cierre que commitea pushea aunque la frecuencia de push sea la otra', async () => {
+    const root = await newRepo()
+    const remote = tmpDir('pair-remote-')
+    try {
+      await gitOut(remote, ['init', '-q', '--bare'])
+      await gitOut(root, ['remote', 'add', 'origin', remote])
+      fs.appendFileSync(path.join(root, 'app.ts'), 'export const b = 2\n')
+      const { ctx } = fakeCtx(root)
+      const notes = await closeGitNotes(
+        ctx,
+        {
+          ...DEFAULT_CONFIG,
+          frecuencia_commit: 'por_hito',
+          frecuencia_push: 'por_tarea',
+          modo_push: 'auto',
+        },
+        {
+          frequency: 'por_hito',
+          workMessage: 'pair: cierre del hito 1',
+          docsSubject: 'cierre del hito 1',
+        },
+      )
+      expect(notes.join('\n')).toContain('Commit:')
+      expect(notes.join('\n')).toContain('Push a origin')
+      expect(await gitOut(remote, ['rev-parse', 'refs/heads/main'])).toBe(
+        await gitOut(root, ['rev-parse', 'HEAD']),
+      )
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
       fs.rmSync(remote, { recursive: true, force: true })

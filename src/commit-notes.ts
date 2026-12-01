@@ -27,7 +27,7 @@ import {
 
 /** What a step did, so a later step can decide whether to continue. */
 interface CommitReport {
-  status: 'committed' | 'skipped' | 'failed'
+  status: 'committed' | 'skipped' | 'declined' | 'failed'
   note: string
 }
 
@@ -56,7 +56,7 @@ async function commitPerMode(
   if (modo === 'manual') {
     const ok = await ctx.ui.confirm('Commit de Pair', `¿Commiteo "${message}"?`)
     if (!ok)
-      return { status: 'skipped', note: 'Commit salteado (modo manual).' }
+      return { status: 'declined', note: 'Commit salteado (modo manual).' }
   }
   return describeCommit(await gitCommit(ctx.cwd, message), 'Commit')
 }
@@ -85,7 +85,7 @@ async function commitDocsPerMode(
     )
     if (!ok) {
       return {
-        status: 'skipped',
+        status: 'declined',
         note: 'Commit de docs salteado (modo manual).',
       }
     }
@@ -122,11 +122,13 @@ async function pushPerMode(
 ): Promise<string> {
   if (modo === 'off') return ''
   const target = await gitPushTarget(ctx.cwd)
+  // An unresolvable destination is not something to confirm: say what is wrong.
+  if (!target.ok) return `Push falló: ${target.output}`
   if (modo === 'manual') {
-    const where = target.ok
-      ? `la rama ${target.target.branch} a "${target.target.remote}"`
-      : 'la rama actual al remoto'
-    const ok = await ctx.ui.confirm('Push de Pair', `¿Pusheo ${where}?`)
+    const ok = await ctx.ui.confirm(
+      'Push de Pair',
+      `¿Pusheo la rama ${target.target.branch} a "${target.target.remote}"?`,
+    )
     if (!ok) return 'Push salteado (modo manual).'
   }
   const result = await gitPush(ctx.cwd)
@@ -149,6 +151,7 @@ export async function closeGitNotes(
   targets: CloseTargets,
 ): Promise<string[]> {
   const notes: string[] = []
+  let committed = false
   if (config.frecuencia_commit === targets.frequency) {
     const work = await commitPerMode(
       ctx,
@@ -156,22 +159,27 @@ export async function closeGitNotes(
       config.modo_commit,
     )
     notes.push(work.note)
-    if (work.status === 'failed') {
-      notes.push('Docs y push salteados: el commit del trabajo falló.')
+    if (work.status === 'failed' || work.status === 'declined') {
+      notes.push('Docs y push salteados: el commit del trabajo no se hizo.')
       return notes
     }
+    committed = work.status === 'committed'
     const docs = await commitDocsPerMode(
       ctx,
       targets.docsSubject,
       config.modo_commit,
     )
     notes.push(docs.note)
-    if (docs.status === 'failed') {
-      notes.push('Push salteado: el commit de docs falló.')
+    if (docs.status === 'failed' || docs.status === 'declined') {
+      notes.push('Push salteado: el commit de docs no se hizo.')
       return notes
     }
+    committed = committed || docs.status === 'committed'
   }
-  if (config.frecuencia_push === targets.frequency) {
+  // A commit nobody publishes is a pairing mistake: with frecuencia_commit
+  // por_hito and frecuencia_push por_tarea the commits only happen at the other
+  // frequency, so publishing also follows any close that actually committed.
+  if (config.frecuencia_push === targets.frequency || committed) {
     const push = await pushPerMode(ctx, config.modo_push)
     if (push !== '') notes.push(push)
   }

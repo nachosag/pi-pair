@@ -37,7 +37,7 @@ async function bareRemote(): Promise<string> {
   return remote
 }
 
-describe('push', () => {
+describe('push: ejecución', () => {
   test('sin remoto falla diciendo cómo arreglarlo', async () => {
     const root = await newRepo()
     try {
@@ -70,7 +70,9 @@ describe('push', () => {
       fs.rmSync(remote, { recursive: true, force: true })
     }
   })
+})
 
+describe('push: resolución del remoto', () => {
   test('con varios remotos y sin origin no adivina', async () => {
     const root = await newRepo()
     const first = await bareRemote()
@@ -162,12 +164,41 @@ describe('push', () => {
       const result = await gitPush(root)
       expect(result.ok).toBe(true)
       expect(result.remote).toBe('origin')
-      expect(await gitOut(root, ['rev-parse', '--abbrev-ref', '@{u}'])).toBe(
-        'origin/main',
+      expect(await gitOut(remote, ['rev-parse', 'refs/heads/main'])).toBe(
+        await gitOut(root, ['rev-parse', 'HEAD']),
       )
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
       fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+
+  test('no reescribe el upstream de la rama cuando ya tenía uno', async () => {
+    const root = await newRepo()
+    const fetchRemote = await bareRemote()
+    const fork = await bareRemote()
+    try {
+      await gitOut(root, ['remote', 'add', 'upstream', fetchRemote])
+      await gitOut(root, ['remote', 'add', 'origin', fork])
+      await gitOut(root, ['config', 'branch.main.remote', 'upstream'])
+      await gitOut(root, ['config', 'branch.main.merge', 'refs/heads/main'])
+      await gitOut(root, ['config', 'branch.main.pushRemote', 'origin'])
+      const result = await gitPush(root)
+      expect(result.ok).toBe(true)
+      expect(result.remote).toBe('origin')
+      expect(
+        await gitOut(root, ['config', '--get', 'branch.main.remote']),
+      ).toBe('upstream')
+      expect(
+        await gitOut(root, ['config', '--get', 'branch.main.pushRemote']),
+      ).toBe('origin')
+      expect(await gitOut(fork, ['rev-parse', 'refs/heads/main'])).toBe(
+        await gitOut(root, ['rev-parse', 'HEAD']),
+      )
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(fetchRemote, { recursive: true, force: true })
+      fs.rmSync(fork, { recursive: true, force: true })
     }
   })
 

@@ -22,7 +22,7 @@ Pair se adapta a las preferencias del usuario mediante seis parámetros configur
 | **`implementador`**     | `humano` / `ia`           | `humano`    | Define quién escribe el código durante la Fase 4.                                                                                         |
 | **`frecuencia_commit`** | `por_tarea` / `por_hito`  | `por_tarea` | Define en qué momento del ciclo se realiza el commit en el repositorio.                                                                   |
 | **`modo_commit`**       | `auto` / `manual` / `off` | `auto`      | `auto`: la IA commitea automáticamente.<br>`manual`: la IA solicita permiso antes de commitear.<br>`off`: el humano gestiona los commits. |
-| **`frecuencia_push`**   | `por_tarea` / `por_hito`  | `por_tarea` | En qué momento se pushea la rama. Es independiente de la frecuencia de commit.                                                            |
+| **`frecuencia_push`**   | `por_tarea` / `por_hito`  | `por_tarea` | En qué momento se pushea la rama; además, todo cierre que commitea pushea. Independiente de la frecuencia de commit.                      |
 | **`modo_push`**         | `auto` / `manual` / `off` | `off`       | `auto`: la IA pushea automáticamente.<br>`manual`: pide permiso antes de pushear.<br>`off`: el humano decide cuándo publicar.             |
 | **`sesion`**            | `por_hito` / `por_tarea`  | `por_hito`  | Define la unidad de trabajo de una sesión de Fase 4: el hito entero en una conversación, o una sola hoja por conversación.                |
 
@@ -148,12 +148,12 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
 4. **Cierre de tarea:**
    - Aprobado el review, se marca el nodo hoja como completado en la WBS.
    - Si `frecuencia_commit == por_tarea`, se ejecutan los commits según el `modo_commit` configurado: primero el del trabajo y después el de los documentos (PRD y WBS).
-   - Si `frecuencia_push == por_tarea`, la rama se pushea según el `modo_push` configurado.
+   - Si `frecuencia_push == por_tarea`, la rama se pushea según el `modo_push` configurado; además, se pushea siempre que este cierre haya commiteado.
 
 5. **Cierre de hito:**
    - Al completar todos los nodos hoja del hito, se realiza una verificación rápida de integración del conjunto.
    - Si `frecuencia_commit == por_hito`, se ejecutan los commits según el `modo_commit` configurado (trabajo y, aparte, documentos).
-   - Si `frecuencia_push == por_hito`, la rama se pushea según el `modo_push` configurado.
+   - Si `frecuencia_push == por_hito`, la rama se pushea según el `modo_push` configurado; además, se pushea siempre que este cierre haya commiteado.
    - Se cierra la sesión. El hito siguiente se desglosa primero con `/pair:wbs` en una sesión nueva (Fase 2) y después arranca su Fase 4; si tiene decisiones técnicas abiertas, pasa antes por la Fase 3.
 
 ---

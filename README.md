@@ -115,12 +115,16 @@ Los documentos (`.pair/`) van en su propio commit, nunca mezclados con el
 código: `docs(pair): PRD — …`, `docs(pair): WBS — …`. Podés commitearlos cuando
 cierres cada fase con `/pair:prd save`, `/pair:wbs save` y `/pair:design save`, o
 esperar al cierre de hoja/hito según `frecuencia_commit`. El push corre con su
-propia frecuencia y arranca apagado: publicar una rama es una decisión, no
-bookkeeping. El remoto se resuelve como lo hace git (`remote.pushDefault`,
-después `branch.<rama>.remote`); si hay varios remotos y ninguno es `origin`, no
-adivina: se niega y te dice cómo elegir. Con `.pair/` en el `.gitignore` del
-proyecto, el commit de docs no se hace y no se fuerza nada. Si el commit del
-trabajo falla, los docs y el push no se intentan.
+propia frecuencia y además después de cualquier cierre que haya commiteado (un
+commit que nadie publica es un error de apareo), y arranca apagado: publicar una
+rama es una decisión, no bookkeeping. El remoto se resuelve como lo hace git:
+`branch.<rama>.pushRemote`, después `remote.pushDefault`, después
+`branch.<rama>.remote`, y si hay un solo remoto, ese; con varios remotos y
+ninguno `origin`, no adivina: se niega y te dice cómo elegir. El upstream de la
+rama solo se setea si no existía: no te cambia el remoto de fetch. Con `.pair/`
+en el `.gitignore` del proyecto, el commit de docs no se hace y no se fuerza
+nada. Si el commit del trabajo falla o lo rechazás en modo manual, los docs y el
+push no se intentan.
 
 ## Límites conocidos (v1)
 

@@ -90,19 +90,30 @@ export async function gitPushTarget(root: string): Promise<Resolved> {
 }
 
 /**
- * Push the current branch to the resolved remote, with an explicit refspec and
- * `-u` every time: a bare `git push` re-derives its destination from config and
- * could publish somewhere other than the remote just reported and confirmed.
- * There is no force path on purpose: a diverged remote is a human decision.
+ * Push the current branch to the resolved remote, always with an explicit
+ * refspec: a bare `git push` re-derives its destination from config and could
+ * publish somewhere other than the remote just reported and confirmed.
+ *
+ * `-u` only when the branch has no upstream: it rewrites
+ * `branch.<name>.remote`/`merge`, and a push-only remote (a fork) must not take
+ * over fetching. There is no force path on purpose: a diverged remote is a
+ * human decision.
  */
 export async function gitPush(root: string): Promise<PushResult> {
   const target = await gitPushTarget(root)
   if (!target.ok) return { ok: false, code: 1, output: target.output }
-  const result = await runGit(root, [
-    'push',
-    '-u',
-    target.target.remote,
-    target.target.branch,
+  // Presence of the merge ref, not a resolvable `@{u}`: an unfetched remote
+  // still has its upstream configured. `-u` here would rewrite the fetch side.
+  const merge = await runGit(root, [
+    'config',
+    '--get',
+    `branch.${target.target.branch}.merge`,
   ])
+  const hasUpstream = merge.ok && merge.output !== ''
+  const refspec = [target.target.remote, target.target.branch]
+  const result = await runGit(
+    root,
+    hasUpstream ? ['push', ...refspec] : ['push', '-u', ...refspec],
+  )
   return { ...result, remote: target.target.remote }
 }

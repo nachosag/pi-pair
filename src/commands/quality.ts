@@ -117,7 +117,7 @@ export function registerQualityCommands(
       const notes = await closeGitNotes(ctx, cfg.config, {
         frequency: 'por_tarea',
         workMessage: `pair: ${leaf.id} — ${leaf.title}`,
-        docsSubject: `hito ${mf.number}, ${leaf.id} completada`,
+        docsSubject: `hito ${mf.number ?? milestone.number}, ${leaf.id} completada`,
       })
       const remaining = pendingLeaves(milestone).length - 1
       const milestoneNote =
@@ -162,7 +162,7 @@ export function registerQualityCommands(
       const notes = await closeGitNotes(ctx, cfg.config, {
         frequency: 'por_hito',
         workMessage: `pair: cierre del hito "${milestone.title}"`,
-        docsSubject: `cierre del hito ${mf.number}`,
+        docsSubject: `cierre del hito ${mf.number ?? milestone.number}`,
       })
       state.milestone = null
       state.currentLeafId = null
