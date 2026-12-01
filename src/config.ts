@@ -4,12 +4,15 @@ import path from 'node:path'
 export type Implementador = 'humano' | 'ia'
 export type Frecuencia = 'por_tarea' | 'por_hito'
 export type ModoCommit = 'auto' | 'manual' | 'off'
+export type ModoPush = 'auto' | 'manual' | 'off'
 export type Sesion = 'por_hito' | 'por_tarea'
 
 export interface PairConfig {
   implementador: Implementador
   frecuencia_commit: Frecuencia
   modo_commit: ModoCommit
+  frecuencia_push: Frecuencia
+  modo_push: ModoPush
   sesion: Sesion
 }
 
@@ -17,6 +20,8 @@ export const DEFAULT_CONFIG: PairConfig = {
   implementador: 'humano',
   frecuencia_commit: 'por_tarea',
   modo_commit: 'auto',
+  frecuencia_push: 'por_tarea',
+  modo_push: 'off',
   sesion: 'por_hito',
 }
 
@@ -27,10 +32,16 @@ export const WBS_INDEX_FILE = 'index.md'
 export const PRD_DIR = 'prd'
 export const PRD_INDEX_FILE = 'index.md'
 
+/** Repo-relative document directories, one per phase. */
+export const PAIR_PRD_DIR = path.join(PAIR_DIR, PRD_DIR)
+export const PAIR_WBS_DIR = path.join(PAIR_DIR, WBS_DIR)
+
 const ALLOWED: Record<keyof PairConfig, readonly string[]> = {
   implementador: ['humano', 'ia'],
   frecuencia_commit: ['por_tarea', 'por_hito'],
   modo_commit: ['auto', 'manual', 'off'],
+  frecuencia_push: ['por_tarea', 'por_hito'],
+  modo_push: ['auto', 'manual', 'off'],
   sesion: ['por_hito', 'por_tarea'],
 }
 
