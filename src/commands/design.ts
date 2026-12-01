@@ -5,6 +5,8 @@ import type {
 
 import type { PairSessionState } from '../state.ts'
 
+import { commitDocsNow } from '../commit-notes.ts'
+import { PAIR_WBS_DIR } from '../config.ts'
 import { designPhaseMessage, designSavedMessage } from '../protocol.ts'
 import {
   currentMilestoneFile,
@@ -75,7 +77,13 @@ export function registerDesignCommand(
           ctx.ui.notify(result.error, 'error')
           return
         }
-        pi.sendUserMessage(designSavedMessage(mf.title, mf.fileName))
+        const gitNote = await commitDocsNow(
+          ctx,
+          cfg.config,
+          `Nota de Diseño — hito ${mf.number ?? milestone.number}`,
+          [PAIR_WBS_DIR],
+        )
+        pi.sendUserMessage(designSavedMessage(mf.title, mf.fileName, gitNote))
         return
       }
       pi.sendUserMessage(

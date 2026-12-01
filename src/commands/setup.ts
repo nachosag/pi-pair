@@ -3,7 +3,10 @@ import type {
   ExtensionCommandContext,
 } from '@earendil-works/pi-coding-agent'
 
+import { commitDocsNow } from '../commit-notes.ts'
 import {
+  PAIR_PRD_DIR,
+  PAIR_WBS_DIR,
   type PairConfig,
   applyConfigArgs,
   loadConfig,
@@ -33,6 +36,8 @@ function configSummary(config: PairConfig): string {
     `implementador=${config.implementador}`,
     `frecuencia_commit=${config.frecuencia_commit}`,
     `modo_commit=${config.modo_commit}`,
+    `frecuencia_push=${config.frecuencia_push}`,
+    `modo_push=${config.modo_push}`,
     `sesion=${config.sesion}`,
   ].join('\n')
 }
@@ -49,6 +54,11 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
         'modo_commit=auto',
         'modo_commit=manual',
         'modo_commit=off',
+        'frecuencia_push=por_tarea',
+        'frecuencia_push=por_hito',
+        'modo_push=auto',
+        'modo_push=manual',
+        'modo_push=off',
         'sesion=por_hito',
         'sesion=por_tarea',
       ]
@@ -88,8 +98,31 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
   })
 
   pi.registerCommand('pair:prd', {
-    description: 'Pair Fase 1: acotamiento y validación cruzada del PRD',
+    description:
+      'Pair Fase 1: PRD; con `save` commitea los docs y cierra la fase',
+    getArgumentCompletions: (prefix: string) => {
+      const hits = ['save', 'delegar'].filter((o) => o.startsWith(prefix))
+      return hits.length > 0
+        ? hits.map((value) => ({ value, label: value }))
+        : null
+    },
     handler: async (args: string, ctx: ExtensionCommandContext) => {
+      const tokens = args.trim().split(/\s+/).filter(Boolean)
+      if (tokens[0] === 'save') {
+        const cfg = requireConfig(ctx)
+        if (!cfg) return
+        if (!prdExists(ctx.cwd)) {
+          ctx.ui.notify('No hay PRD en .pair/prd/ para guardar.', 'error')
+          return
+        }
+        ctx.ui.notify(
+          await commitDocsNow(ctx, cfg.config, tokens.slice(1).join(' '), [
+            PAIR_PRD_DIR,
+          ]),
+          'info',
+        )
+        return
+      }
       const hasPrd = prdExists(ctx.cwd)
       const iaDrafts = /\b(delegar|redacta)\b/iu.test(args)
       pi.setSessionName('Pair — PRD')
@@ -98,8 +131,40 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
   })
 
   pi.registerCommand('pair:wbs', {
-    description: 'Pair Fase 2: desglose de trabajo y validación de invariantes',
+    description:
+      'Pair Fase 2: desglose y validación; con `save` commitea los docs',
+    getArgumentCompletions: (prefix: string) => {
+      const hits = ['save', '1', '3'].filter((o) => o.startsWith(prefix))
+      return hits.length > 0
+        ? hits.map((value) => ({ value, label: value }))
+        : null
+    },
     handler: async (args: string, ctx: ExtensionCommandContext) => {
+      const tokens = args.trim().split(/\s+/).filter(Boolean)
+      if (tokens[0] === 'save') {
+        const cfg = requireConfig(ctx)
+        if (!cfg) return
+        const { files, issues } = readMilestoneFiles(ctx.cwd)
+        if (files.length === 0) {
+          ctx.ui.notify('No hay hitos en .pair/wbs/ para guardar.', 'error')
+          return
+        }
+        const errors = issues.filter((i) => i.kind === 'error')
+        if (errors.length > 0) {
+          ctx.ui.notify(
+            `No guardo una WBS con invariantes rotas:\n${errors.map((e) => e.message).join('\n')}`,
+            'error',
+          )
+          return
+        }
+        ctx.ui.notify(
+          await commitDocsNow(ctx, cfg.config, tokens.slice(1).join(' '), [
+            PAIR_WBS_DIR,
+          ]),
+          'info',
+        )
+        return
+      }
       const hasPrd = prdExists(ctx.cwd)
       const windowArg = Math.trunc(Number(args.trim()))
       const window =
