@@ -9,7 +9,7 @@
 - **Puro protocolo:** Pair define únicamente el proceso de trabajo. No impone principios de ingeniería (como YAGNI, KISS o estilos de código) ni plantillas rígidas; esos aspectos se delegan al ecosistema del usuario (`AGENTS.md`, _skills_ o convenciones propias).
 - **Simetría Autor / Revisor:** Ningún artefacto (PRD, WBS, diseño de hito o código) avanza sin doble filtro. Quien no escribe, valida.
 - **Control explícito sobre el código:** Por defecto, el humano es el implementador principal. La IA nunca modifica código sin permiso explícito (a menos que se configure como implementadora).
-- **Sesiones aisladas y _stateless_:** Cada fase y cada hito se ejecutan en una sesión nueva para evitar la degradación del contexto. La WBS y, cuando existe, la Nota de Diseño del Hito actúan como estado persistente, permitiendo migrar a una sesión nueva en cualquier momento sin perder decisiones ni progreso.
+- **Sesiones aisladas y _stateless_:** Cada fase y cada hito se ejecutan en una sesión nueva para evitar la degradación del contexto. La WBS y, cuando existe, la Nota de Diseño del Hito actúan como estado persistente, permitiendo migrar a una sesión nueva en cualquier momento sin perder decisiones ni progreso. La excepción es el plan de tarea de la Fase 4: no se persiste y cada arranque lo vuelve a derivar (ver Fase 4).
 
 ---
 
@@ -127,7 +127,7 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
 
 ### Fase 4: Implementación
 
-- **Sesión:** Nueva conversación limpia por unidad de trabajo: el hito entero (`sesion=por_hito`, por defecto) o una sola hoja (`sesion=por_tarea`). Si la ventana de contexto se llena durante un hito extenso, el usuario puede abrir una sesión nueva y continuar exactamente donde cortó sin perder contexto.
+- **Sesión:** Nueva conversación limpia por unidad de trabajo: el hito entero (`sesion=por_hito`, por defecto) o una sola hoja (`sesion=por_tarea`). Si la ventana de contexto se llena durante un hito extenso, el usuario puede abrir una sesión nueva y retomar con `/pair:start`: con `por_hito` la continuación es exacta desde el estado de la WBS; con `por_tarea` no hay continuación exacta, porque el plan de tarea no se persiste y el arranque lo vuelve a derivar (ver el punto 2).
 
 #### Protocolo interno de una sesión de implementación
 
@@ -135,23 +135,19 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
    - La IA carga únicamente el **hito actual de la WBS**: su encabezado, las hojas como índice de una línea (ID, título, check y estado), la **Nota de Diseño del Hito** (si existe) y la configuración activa de Pair (junto con el `AGENTS.md` / _skills_ del proyecto). El resto se consulta bajo demanda con `/pair:task tNN`.
    - **El arranque contesta qué se hace hoy.** Qué contesta depende de `sesion`:
      - Con `sesion=por_hito`, una línea con la hoja en curso y su check, y se detiene: no explica el mecanismo de la hoja, no propone un plan ni adelanta pasos. La Nota de Diseño del Hito es la guía y la IA ejecuta. El humano trabaja y pregunta; ahí empieza la sesión de verdad.
-     - Con `sesion=por_tarea`, anuncia la hoja en curso en una línea y **propone el plan de tarea** como esqueleto (ver abajo). La propuesta de plan es implícita en `/pair:start`: el pedido es el arranque mismo. Después de ese anuncio nada avanza sin que el paso en curso cierre y quede validado.
-   - El arranque **no construye diseño porque sí** en ningún modo: `/pair:design` sigue necesitando pedido explícito también en `por_tarea`. Lo único implícito es el plan de tarea, que se co-crea con el humano y nunca se le impone.
+     - Con `sesion=por_tarea`, anuncia la hoja en curso en una línea y **propone el plan de tarea** (ver el punto 2). La propuesta de plan es implícita en `/pair:start`: el pedido es el arranque mismo.
+   - El arranque **no construye diseño porque sí** en ningún modo: `/pair:design` sigue necesitando pedido explícito también en `por_tarea`.
    - El arranque **no repite las reglas del protocolo**: viven en la _skill_ de Pair, que Pi carga en cada comando `/pair:*`. Duplicarlas en la hidratación convertía el arranque en un muro de texto que el humano tenía que leer dos veces.
    - El PRD **no** se carga por defecto; solo se consulta bajo demanda ante dudas de negocio o alcance.
    - Con `sesion=por_tarea`, la hidratación incluye además **la hoja de esta sesión** (ID, título y su check) y la sesión termina al cerrarla: la hoja siguiente va en una conversación nueva. Con `sesion=por_hito`, la conversación recorre todas las hojas del hito.
 
 2. **Plan de tarea (`sesion=por_tarea`):**
-   - Además de la línea de qué se hace hoy, el arranque propone el plan como **esqueleto**: los pasos en orden, solo con sus títulos, y el primero desarrollado como formulario (pregunta + opciones —única o múltiple— con una recomendada + lugar para respuesta libre).
-   - **Se avanza de a un paso:** no se adelanta ni se propone el siguiente hasta que el actual esté cerrado y validado. Cerrar una decisión redacta el paso siguiente y puede abrir sub-preguntas dentro del paso: el formulario es recursivo. El orden de los pasos y el check de la hoja no cambian durante la sesión.
-   - **Qué describe un paso:** comportamiento esperado en palabras, resultado observable; nunca dicta ni entrega código. En `por_tarea` el código lo escribe el humano y, con `implementador=ia`, lo escribe la IA al ejecutar la hoja, no en el plan. Las decisiones de diseño sí pasan por el formulario (por ejemplo, cómo representar un dato), con opciones recomendadas.
-   - **La Nota de Diseño es el contrato:** si la opción elegida contradice el `## Diseño` del hito, no se la ofrece como válida o se la cuestiona. El formulario no reescribe la Nota de Diseño por su cuenta.
-   - **El plan no se persiste:** vive y muere con la conversación, no se escribe en `.pair/` ni en ningún otro lado. Si la sesión se pierde, la rehidratación es un `/pair:start` nuevo que vuelve a derivar el plan desde el check de la hoja, la Nota de Diseño y el código ya escrito. No hay comando nuevo para esto.
-   - **Mecánica compartida con la Fase 3:** pregunta + opciones (única o múltiple) con una recomendada + respuesta libre, y sub-preguntas que encadenan desde la elegida. La única diferencia con la conversación de diseño del hito es la persistencia: el diseño del hito termina escrito como Nota de Diseño; el plan de tarea no se escribe nunca.
-   - **Hoja que no está lista:** si al proponer el plan falta una decisión que no está en el check de la hoja ni en la Nota de Diseño, no se rechaza la hoja: esa decisión se incluye como paso 1 del plan ("primero cerramos esto, juntos"). Partir la hoja por cambio menor queda solo para cuando cambia el alcance (ver Gestión de Cambios).
+   - Es el esqueleto de pasos con el que se trabaja la hoja, y se avanza **de a un paso**. La **Nota de Diseño del Hito** es el contrato; el código lo escribe el humano o, con `implementador=ia`, la IA al ejecutar la hoja, pero nunca en el plan.
+   - **El plan no se persiste:** vive y muere con la conversación. Si la sesión se pierde, un `/pair:start` nuevo lo vuelve a derivar del check de la hoja, la Nota de Diseño y el código ya escrito: el plan anterior no se recupera.
+   - **Las reglas detalladas viven en la skill de Pair (Fase 4)**, que es la fuente autoritativa: formulario del primer paso, formulario recursivo, qué describe un paso y qué hacer con una hoja que no está lista. Acá solo va el resumen.
 
 3. **Ejecución por nodo hoja (micro-loop):**
-   - **Modo `humano` (por defecto):** El humano implementa la tarea siguiendo el diseño acordado. La IA opera en modo **navegador** (responde dudas, busca referencias, actúa de _sparring_) y tiene **prohibido modificar código** sin permiso explícito. Con `sesion=por_tarea` y un plan de tarea activo, la IA además **guía la sesión paso a paso**: de a un paso, sin adelantar el siguiente, con la misma prohibición de tocar código sin permiso explícito. Con `sesion=por_hito` la IA sigue operando solo como navegador. El humano puede delegar tareas puntuales a la IA si lo desea.
+   - **Modo `humano` (por defecto):** El humano implementa la tarea siguiendo el diseño acordado. La IA opera en modo **navegador** (responde dudas, busca referencias, actúa de _sparring_) y tiene **prohibido modificar código** sin permiso explícito. Con `sesion=por_tarea` y un plan de tarea activo, la IA además **guía la sesión paso a paso** (ver el punto 2), con la misma prohibición de tocar código sin permiso explícito. Con `sesion=por_hito` la IA sigue operando solo como navegador. El humano puede delegar tareas puntuales a la IA si lo desea.
    - **Modo `ia`:** La IA implementa exclusivamente el nodo hoja en curso respetando la Nota de Diseño del Hito.
 
 4. **Review cruzado (puerta de calidad):**

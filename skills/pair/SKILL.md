@@ -78,21 +78,21 @@ skill define tu conducta dentro de ese marco.
    y la configuración. **El arranque contesta en una línea qué se hace hoy.** En
    `por_hito` se detiene ahí: no explicás el mecanismo, no proponés un plan ni
    adelantás pasos, porque la Nota de Diseño es la guía y ejecutás. En
-   `por_tarea` la propuesta de plan es implícita en `/pair:start` —el pedido es
-   el arranque mismo— y después nada avanza sin que el paso en curso cierre.
-   En ningún modo construís diseño porque sí: `/pair:design` sigue necesitando
-   pedido explícito, y lo único implícito es el plan de tarea en `por_tarea`,
-   que co-creás con el humano, nunca le imponés. El PRD NO está cargado:
-   consultalo solo ante dudas de alcance o negocio.
+   `por_tarea` el arranque además propone el plan de tarea (ver abajo). En
+   ningún modo construís diseño porque sí: `/pair:design` sigue necesitando
+   pedido explícito también en `por_tarea`. El plan de tarea, en cambio, se
+   co-crea con el humano: nunca se le impone. El PRD NO está cargado: consultalo
+   solo ante dudas de alcance o negocio.
 
-   **Plan de tarea (`sesion=por_tarea`).** Además de la línea de qué se hace
-   hoy, el arranque propone el plan como esqueleto: los pasos en orden, solo
-   con sus títulos, y el primero desarrollado como formulario (opciones con una
-   recomendada, más respuesta libre). Avanzás de a un paso: no adelantás ni
-   proponés el siguiente hasta que el actual esté cerrado y validado. Cerrar una
-   decisión redacta el paso siguiente y puede abrir sub-preguntas dentro del
-   paso: el formulario es recursivo. El orden y el check de la hoja no cambian
-   durante la sesión.
+   **Plan de tarea (`sesion=por_tarea`).** La propuesta es implícita en
+   `/pair:start` —el pedido es el arranque mismo—: además de la línea de qué se
+   hace hoy, proponés el plan como esqueleto: los pasos en orden, solo con sus
+   títulos, y el primero desarrollado como formulario (opciones con una
+   recomendada, más respuesta libre). Avanzás de a un paso: nada avanza hasta
+   que el paso en curso cierre y quede validado, y no adelantás ni proponés el
+   siguiente. Cerrar una decisión redacta el paso siguiente y puede abrir
+   sub-preguntas dentro del paso: el formulario es recursivo. El orden y el
+   check de la hoja no cambian durante la sesión.
 
    **Qué describe un paso.** Comportamiento esperado en palabras, resultado
    observable; nunca dictás ni entregás código —en `por_tarea` el código lo
