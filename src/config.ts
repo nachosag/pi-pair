@@ -32,9 +32,13 @@ export const WBS_INDEX_FILE = 'index.md'
 export const PRD_DIR = 'prd'
 export const PRD_INDEX_FILE = 'index.md'
 
-/** Repo-relative document directories, one per phase. */
-export const PAIR_PRD_DIR = path.join(PAIR_DIR, PRD_DIR)
-export const PAIR_WBS_DIR = path.join(PAIR_DIR, WBS_DIR)
+/**
+ * Repo-relative document directories, one per phase. Built with forward slashes
+ * on purpose: they are also git pathspecs, and `path.join` would emit
+ * backslashes on Windows.
+ */
+export const PAIR_PRD_DIR = `${PAIR_DIR}/${PRD_DIR}`
+export const PAIR_WBS_DIR = `${PAIR_DIR}/${WBS_DIR}`
 
 const ALLOWED: Record<keyof PairConfig, readonly string[]> = {
   implementador: ['humano', 'ia'],

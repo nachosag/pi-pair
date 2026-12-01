@@ -127,6 +127,66 @@ describe('push', () => {
     }
   })
 
+  test('branch.pushRemote manda sobre remote.pushDefault y sobre origin', async () => {
+    const root = await newRepo()
+    const chosen = await bareRemote()
+    const other = await bareRemote()
+    try {
+      await gitOut(root, ['remote', 'add', 'origin', other])
+      await gitOut(root, ['remote', 'add', 'mirror', chosen])
+      await gitOut(root, ['config', 'remote.pushDefault', 'origin'])
+      await gitOut(root, ['config', 'branch.main.pushRemote', 'mirror'])
+      const result = await gitPush(root)
+      expect(result.ok).toBe(true)
+      expect(result.remote).toBe('mirror')
+      expect(await gitOut(chosen, ['rev-parse', 'refs/heads/main'])).toBe(
+        await gitOut(root, ['rev-parse', 'HEAD']),
+      )
+      expect(await gitOut(other, ['for-each-ref', '--format=%(refname)'])).toBe(
+        '',
+      )
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(chosen, { recursive: true, force: true })
+      fs.rmSync(other, { recursive: true, force: true })
+    }
+  })
+
+  test('un upstream local no impide pushear al remoto resuelto', async () => {
+    const root = await newRepo()
+    const remote = await bareRemote()
+    try {
+      await gitOut(root, ['remote', 'add', 'origin', remote])
+      await gitOut(root, ['config', 'branch.main.remote', '.'])
+      await gitOut(root, ['config', 'branch.main.merge', 'refs/heads/main'])
+      const result = await gitPush(root)
+      expect(result.ok).toBe(true)
+      expect(result.remote).toBe('origin')
+      expect(await gitOut(root, ['rev-parse', '--abbrev-ref', '@{u}'])).toBe(
+        'origin/main',
+      )
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+
+  test('sin commits todavía no hay rama que pushear', async () => {
+    const root = tmpDir('pair-push-')
+    const remote = await bareRemote()
+    try {
+      await gitOut(root, ['init', '-q'])
+      await gitOut(root, ['symbolic-ref', 'HEAD', 'refs/heads/main'])
+      await gitOut(root, ['remote', 'add', 'origin', remote])
+      const result = await gitPush(root)
+      expect(result.ok).toBe(false)
+      expect(result.output).toContain('no hay commits todavía')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+
   test('un remoto divergado nunca se fuerza', async () => {
     const root = await newRepo()
     const remote = await bareRemote()

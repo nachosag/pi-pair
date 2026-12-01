@@ -3,7 +3,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { DEFAULT_CONFIG, applyConfigArgs, loadConfig } from './config.ts'
+import {
+  DEFAULT_CONFIG,
+  PAIR_PRD_DIR,
+  PAIR_WBS_DIR,
+  applyConfigArgs,
+  loadConfig,
+} from './config.ts'
 
 describe('configuración de sesión', () => {
   test('por defecto la sesión trabaja el hito entero', () => {
@@ -51,6 +57,11 @@ describe('configuración de sesión', () => {
   test('por defecto no pushea: publicar es decisión del proyecto', () => {
     expect(DEFAULT_CONFIG.modo_push).toBe('off')
     expect(DEFAULT_CONFIG.frecuencia_push).toBe('por_tarea')
+  })
+
+  test('los directorios de fase son pathspecs con barras normales', () => {
+    expect(PAIR_PRD_DIR).toBe('.pair/prd')
+    expect(PAIR_WBS_DIR).toBe('.pair/wbs')
   })
 
   test('modo_push y frecuencia_push se aceptan', () => {
