@@ -19,6 +19,19 @@ pi install git:github.com/nachosag/pi-pair
 pi install /ruta/a/pi-pair
 ```
 
+## Actualizar desde 0.5.0
+
+0.6.0 agrega push y parte en dos los commits de cierre:
+
+- **Claves nuevas de config**: `frecuencia_push` (`por_tarea` / `por_hito`,
+  default `por_tarea`) y `modo_push` (`auto` / `manual` / `off`, default `off`).
+  Un `config.json` viejo sigue cargando: las claves que faltan toman su default.
+- **Dos commits en vez de uno**: el trabajo (`pair: …`, sin `.pair/`) y los
+  documentos (`docs(pair): PRD | WBS — …`). Si preferís un solo commit, no hay
+  switch: el `.pair/` ya no viaja en el commit de código.
+- **`save` por fase**: `/pair:prd save`, `/pair:wbs save` y `/pair:design save`
+  commitean la fase en el momento, sin esperar al primer cierre de hoja.
+
 ## Actualizar desde 0.4.0
 
 0.5.0 cambia el formato de la WBS. Dos cosas se van:
