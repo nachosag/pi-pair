@@ -36,9 +36,12 @@ explícita, así que no espera a la frecuencia, pero sí respeta `modo_commit`. 
 el proyecto tiene `.pair/` en su `.gitignore`, el commit de docs no se hace y
 nada se fuerza: la decisión del proyecto manda. Un commit de trabajo fallido
 frena los docs y el push: nadie publica una rama cuyo trabajo no se commiteó.
-El remoto sigue la precedencia de git (`remote.pushDefault`, después
-`branch.<rama>.remote`, después `origin`); con varios remotos y sin `origin` se
-niega en vez de adivinar.
+El remoto sigue la precedencia de git (`branch.<rama>.pushRemote`,
+`remote.pushDefault`, `branch.<rama>.remote`, y el único remoto si hay uno
+solo); con varios remotos y sin `origin` se niega en vez de adivinar, y una rama
+que trackea un ref local (`.`) también: no se publica donde la rama nunca
+apuntó. Un cierre de fase (`/pair:prd save`, `/pair:wbs save`,
+`/pair:design save`) que commitea también pushea según `modo_push`.
 
 ---
 

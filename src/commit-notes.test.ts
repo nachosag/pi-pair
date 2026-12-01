@@ -64,6 +64,12 @@ function fakeCtx(
   return { ctx: ctx as never, asked }
 }
 
+const targets = {
+  frequency: 'por_tarea' as const,
+  workMessage: 'pair: t01 — Algo',
+  docsSubject: 'hito 1, t01 completada',
+}
+
 describe('notas de cierre', () => {
   test('un commit de trabajo fallido frena docs y push', async () => {
     const root = await newRepo()
@@ -86,11 +92,7 @@ describe('notas de cierre', () => {
       const notes = await closeGitNotes(
         ctx,
         { ...DEFAULT_CONFIG, modo_push: 'auto', frecuencia_push: 'por_tarea' },
-        {
-          frequency: 'por_tarea',
-          workMessage: 'pair: t01 — Algo',
-          docsSubject: 'hito 1, t01 completada',
-        },
+        targets,
       )
       expect(notes.join('\n')).toContain('Commit falló')
       expect(notes.join('\n')).toContain('Docs y push salteados')
@@ -122,11 +124,7 @@ describe('notas de cierre', () => {
       const notes = await closeGitNotes(
         ctx,
         { ...DEFAULT_CONFIG, modo_commit: 'manual', modo_push: 'auto' },
-        {
-          frequency: 'por_tarea',
-          workMessage: 'pair: t01 — Algo',
-          docsSubject: 'hito 1, t01 completada',
-        },
+        targets,
       )
       expect(notes.join('\n')).toContain('Docs y push salteados')
       expect(await gitOut(root, ['rev-parse', 'HEAD'])).toBe(head)
@@ -172,6 +170,37 @@ describe('notas de cierre', () => {
     }
   })
 
+  test('si los docs se rechazan, el trabajo commiteado igual se pushea', async () => {
+    const root = await newRepo()
+    const remote = tmpDir('pair-remote-')
+    try {
+      await gitOut(remote, ['init', '-q', '--bare'])
+      await gitOut(root, ['remote', 'add', 'origin', remote])
+      fs.appendFileSync(path.join(root, 'app.ts'), 'export const b = 2\n')
+      fs.appendFileSync(
+        path.join(root, '.pair', 'wbs', 'hito-01.md'),
+        '- [ ] t02 — Otra · existe\n',
+      )
+      // acepta el commit de trabajo, rechaza el de docs
+      const { ctx } = fakeCtx(root, [true, false])
+      const notes = await closeGitNotes(
+        ctx,
+        { ...DEFAULT_CONFIG, modo_commit: 'manual', modo_push: 'auto' },
+        targets,
+      )
+      expect(notes.join('\n')).toContain('Commit:')
+      expect(notes.join('\n')).toContain('Push a origin')
+      expect(await gitOut(remote, ['rev-parse', 'refs/heads/main'])).toBe(
+        await gitOut(root, ['rev-parse', 'HEAD']),
+      )
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('save de fase', () => {
   test('sin nada para commitear, la confirmación de docs no aparece', async () => {
     const root = await newRepo()
     try {
@@ -227,14 +256,38 @@ describe('notas de cierre', () => {
           modo_push: 'manual',
           frecuencia_push: 'por_tarea',
         },
-        {
-          frequency: 'por_tarea',
-          workMessage: 'pair: t01 — Algo',
-          docsSubject: 'hito 1, t01 completada',
-        },
+        targets,
       )
       expect(asked.join('\n')).toContain('origin')
       expect(notes.join('\n')).toContain('Push a origin')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+
+  test('un save que commitea también pushea', async () => {
+    const root = await newRepo()
+    const remote = tmpDir('pair-remote-')
+    try {
+      await gitOut(remote, ['init', '-q', '--bare'])
+      await gitOut(root, ['remote', 'add', 'origin', remote])
+      fs.appendFileSync(
+        path.join(root, '.pair', 'prd', 'index.md'),
+        'nueva sección\n',
+      )
+      const { ctx } = fakeCtx(root)
+      const note = await commitDocsNow(
+        ctx,
+        { ...DEFAULT_CONFIG, modo_push: 'auto' },
+        '',
+        [PAIR_PRD_DIR],
+      )
+      expect(note).toContain('Docs:')
+      expect(note).toContain('Push a origin')
+      expect(await gitOut(remote, ['rev-parse', 'refs/heads/main'])).toBe(
+        await gitOut(root, ['rev-parse', 'HEAD']),
+      )
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
       fs.rmSync(remote, { recursive: true, force: true })

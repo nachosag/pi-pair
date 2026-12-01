@@ -65,7 +65,15 @@ export async function gitPushTarget(root: string): Promise<Resolved> {
     return { ok: true, target: { remote: pushDefault, branch: name } }
   }
   const branchRemote = await configGet(root, `branch.${name}.remote`)
-  if (branchRemote !== null && branchRemote !== '.') {
+  // The local-repository sentinel is not a destination: it is a local tracking
+  // ref. Guessing a remote here would publish where the branch never pointed.
+  if (branchRemote === '.') {
+    return {
+      ok: false,
+      output: `la rama ${name} trackea un ref local (branch.${name}.remote='.'): configurá branch.${name}.pushRemote o remote.pushDefault para pushear`,
+    }
+  }
+  if (branchRemote !== null) {
     return { ok: true, target: { remote: branchRemote, branch: name } }
   }
   const remotes = await runGit(root, ['remote'])
@@ -98,22 +106,29 @@ export async function gitPushTarget(root: string): Promise<Resolved> {
  * `branch.<name>.remote`/`merge`, and a push-only remote (a fork) must not take
  * over fetching. There is no force path on purpose: a diverged remote is a
  * human decision.
+ *
+ * `target` lets a caller push exactly what it resolved and confirmed, instead
+ * of resolving again and risking a different destination.
  */
-export async function gitPush(root: string): Promise<PushResult> {
-  const target = await gitPushTarget(root)
-  if (!target.ok) return { ok: false, code: 1, output: target.output }
-  // Presence of the merge ref, not a resolvable `@{u}`: an unfetched remote
-  // still has its upstream configured. `-u` here would rewrite the fetch side.
-  const merge = await runGit(root, [
-    'config',
-    '--get',
-    `branch.${target.target.branch}.merge`,
-  ])
-  const hasUpstream = merge.ok && merge.output !== ''
-  const refspec = [target.target.remote, target.target.branch]
+export async function gitPush(
+  root: string,
+  target?: PushTarget,
+): Promise<PushResult> {
+  const resolved: Resolved =
+    target === undefined ? await gitPushTarget(root) : { ok: true, target }
+  if (!resolved.ok) return { ok: false, code: 1, output: resolved.output }
+  // Configured upstream, not a resolvable `@{u}`: an unfetched remote still has
+  // it. `-u` here would rewrite the fetch side of somebody's fork setup.
+  const merge = await configGet(root, `branch.${resolved.target.branch}.merge`)
+  const remote = await configGet(
+    root,
+    `branch.${resolved.target.branch}.remote`,
+  )
+  const hasUpstream = merge !== null || remote !== null
+  const refspec = [resolved.target.remote, resolved.target.branch]
   const result = await runGit(
     root,
     hasUpstream ? ['push', ...refspec] : ['push', '-u', ...refspec],
   )
-  return { ...result, remote: target.target.remote }
+  return { ...result, remote: resolved.target.remote }
 }

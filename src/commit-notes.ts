@@ -112,7 +112,9 @@ export async function commitDocsNow(
     config.modo_commit,
     paths,
   )
-  return report.note
+  if (report.status !== 'committed') return report.note
+  const push = await pushPerMode(ctx, config.modo_push)
+  return push === '' ? report.note : `${report.note} ${push}`
 }
 
 /** Push per modo_push. `off` returns no note: it is the default. */
@@ -131,7 +133,7 @@ async function pushPerMode(
     )
     if (!ok) return 'Push salteado (modo manual).'
   }
-  const result = await gitPush(ctx.cwd)
+  const result = await gitPush(ctx.cwd, target.target)
   const where = result.remote === undefined ? '' : ` a ${result.remote}`
   return result.ok
     ? `Push${where}: ${result.output.split('\n')[0] ?? result.output}`
@@ -170,10 +172,8 @@ export async function closeGitNotes(
       config.modo_commit,
     )
     notes.push(docs.note)
-    if (docs.status === 'failed' || docs.status === 'declined') {
-      notes.push('Push salteado: el commit de docs no se hizo.')
-      return notes
-    }
+    // A docs problem leaves the work commit already made: publishing it is the
+    // honest outcome, and the docs commit can be redone on the next close.
     committed = committed || docs.status === 'committed'
   }
   // A commit nobody publishes is a pairing mistake: with frecuencia_commit

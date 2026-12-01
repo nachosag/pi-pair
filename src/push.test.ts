@@ -154,13 +154,33 @@ describe('push: resolución del remoto', () => {
     }
   })
 
-  test('un upstream local no impide pushear al remoto resuelto', async () => {
+  test('una rama que trackea un ref local no adivina el remoto', async () => {
     const root = await newRepo()
     const remote = await bareRemote()
     try {
       await gitOut(root, ['remote', 'add', 'origin', remote])
       await gitOut(root, ['config', 'branch.main.remote', '.'])
       await gitOut(root, ['config', 'branch.main.merge', 'refs/heads/main'])
+      const result = await gitPush(root)
+      expect(result.ok).toBe(false)
+      expect(result.output).toContain('ref local')
+      expect(
+        await gitOut(remote, ['for-each-ref', '--format=%(refname)']),
+      ).toBe('')
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(remote, { recursive: true, force: true })
+    }
+  })
+
+  test('con pushRemote explícito sí pushea desde un tracking local', async () => {
+    const root = await newRepo()
+    const remote = await bareRemote()
+    try {
+      await gitOut(root, ['remote', 'add', 'origin', remote])
+      await gitOut(root, ['config', 'branch.main.remote', '.'])
+      await gitOut(root, ['config', 'branch.main.merge', 'refs/heads/main'])
+      await gitOut(root, ['config', 'branch.main.pushRemote', 'origin'])
       const result = await gitPush(root)
       expect(result.ok).toBe(true)
       expect(result.remote).toBe('origin')
@@ -181,7 +201,6 @@ describe('push: resolución del remoto', () => {
       await gitOut(root, ['remote', 'add', 'upstream', fetchRemote])
       await gitOut(root, ['remote', 'add', 'origin', fork])
       await gitOut(root, ['config', 'branch.main.remote', 'upstream'])
-      await gitOut(root, ['config', 'branch.main.merge', 'refs/heads/main'])
       await gitOut(root, ['config', 'branch.main.pushRemote', 'origin'])
       const result = await gitPush(root)
       expect(result.ok).toBe(true)
