@@ -196,6 +196,8 @@ describe('combos de configuración', () => {
       expect(result.config.frecuencia_commit).toBe('por_tarea')
       expect(result.config.frecuencia_push).toBe('por_tarea')
       expect(result.config.sesion).toBe('por_tarea')
+      expect(result.config.modo_commit).toBe('auto')
+      expect(result.config.modo_push).toBe('auto')
     }
   })
 
