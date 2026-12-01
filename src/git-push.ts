@@ -66,7 +66,8 @@ export async function gitPushTarget(root: string): Promise<Resolved> {
   }
   const branchRemote = await configGet(root, `branch.${name}.remote`)
   // The local-repository sentinel is not a destination: it is a local tracking
-  // ref. Guessing a remote here would publish where the branch never pointed.
+  // ref. Guessing a remote here would publish where the branch never pointed,
+  // so this refuses instead of falling through to origin.
   if (branchRemote === '.') {
     return {
       ok: false,
@@ -98,6 +99,14 @@ export async function gitPushTarget(root: string): Promise<Resolved> {
 }
 
 /**
+ * Strip credentials from anything a remote URL might have carried, so a note we
+ * print or hand to the model never leaks userinfo.
+ */
+export function redactCredentials(text: string): string {
+  return text.replaceAll(/([a-z][\w+.-]*:\/\/)[^/@\s]+@/gu, '$1***@')
+}
+
+/**
  * Push the current branch to the resolved remote, always with an explicit
  * refspec: a bare `git push` re-derives its destination from config and could
  * publish somewhere other than the remote just reported and confirmed.
@@ -125,7 +134,10 @@ export async function gitPush(
     `branch.${resolved.target.branch}.remote`,
   )
   const hasUpstream = merge !== null || remote !== null
-  const refspec = [resolved.target.remote, resolved.target.branch]
+  // Fully qualified on both sides: a branch name is not a refspec, and a name
+  // starting with '+' would be read as a force marker.
+  const full = `refs/heads/${resolved.target.branch}`
+  const refspec = [resolved.target.remote, `${full}:${full}`]
   const result = await runGit(
     root,
     hasUpstream ? ['push', ...refspec] : ['push', '-u', ...refspec],

@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { gitPush } from './git-push.ts'
+import { gitPush, redactCredentials } from './git-push.ts'
 
 const exec = promisify(execFile)
 
@@ -268,5 +268,19 @@ describe('push: resolución del remoto', () => {
       fs.rmSync(root, { recursive: true, force: true })
       fs.rmSync(remote, { recursive: true, force: true })
     }
+  })
+})
+
+describe('notas de push', () => {
+  test('nunca arrastran credenciales de una URL de remoto', () => {
+    expect(
+      redactCredentials(
+        'To https://user:token@example.com/repo.git\n * [new branch] main',
+      ),
+    ).toBe('To https://***@example.com/repo.git\n * [new branch] main')
+    expect(redactCredentials('ssh://git@example.com/repo.git')).toBe(
+      'ssh://***@example.com/repo.git',
+    )
+    expect(redactCredentials('sin url')).toBe('sin url')
   })
 })

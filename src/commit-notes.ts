@@ -2,7 +2,7 @@ import type { ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
 
 import type { ModoCommit, ModoPush, PairConfig } from './config.ts'
 
-import { gitPush, gitPushTarget } from './git-push.ts'
+import { gitPush, gitPushTarget, redactCredentials } from './git-push.ts'
 import {
   type CommitOutcome,
   gitCommit,
@@ -125,7 +125,7 @@ async function pushPerMode(
   if (modo === 'off') return ''
   const target = await gitPushTarget(ctx.cwd)
   // An unresolvable destination is not something to confirm: say what is wrong.
-  if (!target.ok) return `Push falló: ${target.output}`
+  if (!target.ok) return `Push falló: ${redactCredentials(target.output)}`
   if (modo === 'manual') {
     const ok = await ctx.ui.confirm(
       'Push de Pair',
@@ -134,10 +134,11 @@ async function pushPerMode(
     if (!ok) return 'Push salteado (modo manual).'
   }
   const result = await gitPush(ctx.cwd, target.target)
+  // Notes are printed and, on /pair:design save, handed to the model: never the
+  // raw output, which repeats the remote URL.
   const where = result.remote === undefined ? '' : ` a ${result.remote}`
-  return result.ok
-    ? `Push${where}: ${result.output.split('\n')[0] ?? result.output}`
-    : `Push falló: ${result.output}`
+  if (result.ok) return `Push${where}: ${target.target.branch} publicada.`
+  return `Push${where} falló: ${redactCredentials(result.output.split('\n')[0] ?? result.output)}`
 }
 
 export interface CloseTargets {
