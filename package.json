@@ -1,6 +1,6 @@
 {
   "name": "pi-pair-workflow",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Pair workflow protocol as a Pi package: disposable sessions, a living WBS, and enforced cross review.",
   "keywords": [
     "agent",
