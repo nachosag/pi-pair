@@ -34,29 +34,39 @@ pi install /ruta/a/pi-pair
 
 ## Actualizar desde 0.4.0
 
-0.5.0 cambia el formato de la WBS. Dos cosas se van:
+Desde 0.4.0 la WBS cambia de formato. Dos cosas se van:
 
-- **`pair_step` ya no existe.** La hoja es una línea con su check, así que no
+- **`pair_step` ya no existe.** La hoja es una línea con su título, así que no
   hay un paso intermedio por debajo. Si un paso necesitaba su propio review y
   commit, era una hoja.
-- **Una hoja sin check es un error.** `/pair:start` no abre un hito donde alguna
-  hoja no tiene ` · check`, y el detalle indentado debajo de una hoja ya no se
+- **Una hoja sin diseño no se trabaja.** El check ya no va en la hoja: va en su
+  bloque de diseño, y `/pair:design save` no aprueba un diseño sin un `Check:`
+  que entre en un renglón. El detalle indentado debajo de una hoja ya no se
   carga en la sesión.
 
-La hoja ahora se escribe así:
+La WBS ahora se escribe así:
 
 ```markdown
-- [ ] t04 — Binario único que corre fuera del repo · el ejecutable copiado a /tmp renderiza el mismo panel y sale limpio
+## Hito 4 — Binario único
+
+- [ ] t04 — Empaquetar el ejecutable
+
+## Diseño
+
+### t04 — Empaquetar el ejecutable
+
+Check: el ejecutable copiado a /tmp renderiza el mismo panel y sale limpio
 ```
 
 Para migrar un `.pair/wbs/` existente:
 
 1. Corré `/pair:start`. Los errores nombran el archivo, la hoja y la línea.
-2. Mové el detalle técnico de cada hoja a la sección `## Diseño` del hito
-   (`/pair:design save <nota>`), que es donde ahora vive lo largo: reglas,
-   contratos, datos y riesgos.
-3. Agregá ` · check` a cada hoja: una línea verificable que responda hecho / no
-   hecho. Si no entra en un renglón, eran dos hojas.
+2. Mové el detalle técnico de cada hoja a su bloque de diseño en la sección
+   `## Diseño` del hito (`/pair:design save <nota>`), que es donde ahora vive lo
+   largo: reglas, contratos, datos y riesgos. Un título que necesite un "y" son
+   dos hojas.
+3. Escribí el `Check:` de cada hoja: una línea verificable que responda hecho /
+   no hecho. Si no entra en un renglón, eran dos hojas.
 
 El detalle indentado se tolera al parsear y emite un warning de migración, pero
 su contenido no llega a la sesión.
@@ -68,18 +78,24 @@ su contenido no llega a la sesión.
    `/pair:prd save` cierra la fase y commitea el PRD, sin esperar al primer
    cierre de hoja.
 2. **Fase 2 — WBS** (`/pair:wbs`, `/pair:wbs 3` para una ventana): desglose
-   incremental, un hito por vez, con hojas de una línea (`título · check`) y el
-   detalle técnico en la Nota de Diseño del hito. Una hoja sin check es un
-   error, no un estilo. `/pair:wbs save` commitea la WBS ya validada.
-3. **Fase 3 — Diseño técnico** (`/pair:design [hito]`, opcional): resuelve
-   contratos, casos borde y fronteras cuando el hito los tiene abiertos, antes
-   de programar;
+   incremental, un hito por vez. Cada hoja es una línea: `tNN — título`
+   imperativo, sin check; el `Check:` de cada hoja vive en su bloque de
+   diseño. `/pair:wbs save` valida la estructura (IDs únicos, títulos que
+   digan qué hacer) y commitea la WBS.
+3. **Fase 3 — Diseño técnico** (`/pair:design`, obligatoria): resuelve el
+   `Check:` de cada hoja, los contratos, los casos borde y las fronteras antes
+   de programar. La granularidad la fija `sesion`: el hito entero
+   (`por_hito`) o la hoja en curso (`por_tarea`);
    `/pair:design save <nota>` persiste la Nota de Diseño dentro del archivo del
-   hito y la commitea con la WBS.
+   hito y la commitea con la WBS. Si un `Check:` no entra en un renglón, la
+   hoja se parte antes de aprobar el diseño.
 4. **Fase 4 — Implementación** (`/pair:start`, `/pair:task`, `/pair:review`,
    `/pair:done`): una sesión nueva por hito (o por hoja, con
-   `sesion=por_tarea`); la IA carga el hito actual, su
-   Nota de Diseño si existe y la config. Con `implementador=humano`, el harness desactiva
+   `sesion=por_tarea`); la IA carga el hito actual —encabezado e índice de hojas
+   con `por_hito`, solo la hoja en curso con `por_tarea`— y el bloque de diseño
+   de esa hoja: el diseño se carga siempre por hoja, nunca la sección
+   `## Diseño` completa. Más la config.
+   Con `implementador=humano`, el harness desactiva
    las herramientas de edición (modo navegador con bloqueo real, no promesas
    del prompt).
 5. **Gestión de cambios** (`/pair:change menor|mayor`): tareas en caliente o
@@ -97,19 +113,28 @@ su contenido no llega a la sesión.
 
 ## Comandos
 
-| Comando                          | Qué hace                                                                 |
-| -------------------------------- | ------------------------------------------------------------------------ |
-| `/pair:config [clave=valor ...]` | Lee o setea la configuración                                             |
-| `/pair:prd [delegar\|save]`      | Fase 1: PRD; `save` commitea los docs y cierra la fase                   |
-| `/pair:wbs [N\|save]`            | Fase 2: desglose en hojas de una línea; `save` commitea la WBS           |
-| `/pair:design [hito]`            | Fase 3: diseño; `save <nota>` guarda y commitea la Nota de Diseño        |
-| `/pair:start [hito]`             | Fase 4: hidrata la sesión con el hito y su Nota de Diseño (PRD excluido) |
-| `/pair:task [id]`                | Hoja en curso a implementar                                              |
-| `/pair:review [id]`              | Puerta de calidad; la lente depende de quién implementó                  |
-| `/pair:done [id]`                | Marca la hoja completada y commitea según config                         |
-| `/pair:milestone-close`          | Verificación de integración y commit por_hito                            |
-| `/pair:delegate on\|off`         | Delegación puntual de una hoja a la IA                                   |
-| `/pair:change menor\|mayor`      | Cambios en caliente o de alcance                                         |
+| Comando                          | Qué hace                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------- |
+| `/pair:config [clave=valor ...]` | Lee o setea la configuración                                                     |
+| `/pair:prd [delegar\|save]`      | Fase 1: PRD; `save` commitea los docs y cierra la fase                           |
+| `/pair:wbs [N\|save]`            | Fase 2: desglose en hojas de una línea; `save` commitea la WBS                   |
+| `/pair:design [hito]`            | Fase 3: diseño; `save <nota>` guarda y commitea la Nota de Diseño                |
+| `/pair:start [hito]`             | Fase 4: hidrata el hito y el bloque de diseño de la hoja en curso (PRD excluido) |
+| `/pair:task [id]`                | Hoja en curso a implementar                                                      |
+| `/pair:review [id]`              | Puerta de calidad; la lente depende de quién implementó                          |
+| `/pair:done [id]`                | Marca la hoja completada y commitea según config                                 |
+| `/pair:milestone-close`          | Verificación de integración y commit por_hito                                    |
+| `/pair:delegate on\|off`         | Delegación puntual de una hoja a la IA                                           |
+| `/pair:change menor\|mayor`      | Cambios en caliente o de alcance                                                 |
+
+### Entrada por lenguaje natural
+
+El workflow también se entra hablando. Las skills viajan con el paquete: una por
+fase — `pair-prd`, `pair-wbs`, `pair-design` y `pair-start` — más `pair`, el
+router que resuelve la fase desde el estado de `.pair/`. Las skills invocan los
+comandos y nunca los reemplazan: la validación, la hidratación y los commits
+siguen en el código. Alcanza con decir "quiero hacer el prd", "desglosar el
+hito", "quiero hacer el diseño" o "qué tengo que hacer hoy".
 
 ## Configuración
 

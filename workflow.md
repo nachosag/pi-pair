@@ -9,7 +9,7 @@
 - **Puro protocolo:** Pair define únicamente el proceso de trabajo. No impone principios de ingeniería (como YAGNI, KISS o estilos de código) ni plantillas rígidas; esos aspectos se delegan al ecosistema del usuario (`AGENTS.md`, _skills_ o convenciones propias).
 - **Simetría Autor / Revisor:** Ningún artefacto (PRD, WBS, diseño de hito o código) avanza sin doble filtro. Quien no escribe, valida.
 - **Control explícito sobre el código:** Por defecto, el humano es el implementador principal. La IA nunca modifica código sin permiso explícito (a menos que se configure como implementadora).
-- **Sesiones aisladas y _stateless_:** Cada fase y cada hito se ejecutan en una sesión nueva para evitar la degradación del contexto. La WBS y, cuando existe, la Nota de Diseño del Hito actúan como estado persistente, permitiendo migrar a una sesión nueva en cualquier momento sin perder decisiones ni progreso. La excepción es el plan de tarea de la Fase 4: no se persiste y cada arranque lo vuelve a derivar (ver Fase 4).
+- **Sesiones aisladas y _stateless_:** Cada fase y cada hito se ejecutan en una sesión nueva para evitar la degradación del contexto. La WBS y la Nota de Diseño del Hito actúan como estado persistente, permitiendo migrar a una sesión nueva en cualquier momento sin perder decisiones ni progreso. La excepción son los pasos de la hoja derivados del diseño en la Fase 4: no se persisten y cada arranque los vuelve a derivar (ver Fase 4).
 
 ---
 
@@ -24,7 +24,7 @@ Pair se adapta a las preferencias del usuario mediante seis parámetros configur
 | **`modo_commit`**       | `auto` / `manual` / `off` | `auto`      | `auto`: la IA commitea automáticamente.<br>`manual`: la IA solicita permiso antes de commitear.<br>`off`: el humano gestiona los commits. |
 | **`frecuencia_push`**   | `por_tarea` / `por_hito`  | `por_tarea` | En qué momento se pushea la rama; además, todo cierre que commitea pushea. Independiente de la frecuencia de commit.                      |
 | **`modo_push`**         | `auto` / `manual` / `off` | `off`       | `auto`: la IA pushea automáticamente.<br>`manual`: pide permiso antes de pushear.<br>`off`: el humano decide cuándo publicar.             |
-| **`sesion`**            | `por_hito` / `por_tarea`  | `por_hito`  | Define la unidad de trabajo de una sesión de Fase 4: el hito entero en una conversación, o una sola hoja por conversación.                |
+| **`sesion`**            | `por_hito` / `por_tarea`  | `por_hito`  | Define la unidad de sesión de Fase 4 —hito u hoja— y la granularidad del diseño de Fase 3: el hito o la hoja en curso.                    |
 
 Los documentos del protocolo (`.pair/`: PRD, WBS y la Nota de Diseño, que vive
 en el archivo del hito) van en su **propio commit**, nunca mezclados con el
@@ -60,6 +60,23 @@ personalizar después. `combo` es azúcar de línea de comandos, no una clave de
 `.pair/config.json`: un `config.json` con `combo` se rechaza como clave
 desconocida.
 
+### Entrada por lenguaje natural
+
+El protocolo se entra hablando, no solo con comandos. Cada fase tiene su
+_skill_ —`pair-prd`, `pair-wbs`, `pair-design` y `pair-start`— y una skill
+router, `pair`, que resuelve la fase mirando el estado de `.pair/` en vez de
+preguntar. Las skills invocan el comando de su fase y siguen su salida: leer
+`.pair/`, validar, hidratar y commitear siguen viviendo en el código, que es la
+única fuente de verdad. El review no gana fase ni skill propia: vive dentro de
+la Fase 4.
+
+| Si el humano dice…                                       | Entra en |
+| :------------------------------------------------------- | :------- |
+| "quiero hacer el PRD", "definir qué construimos"         | Fase 1   |
+| "desglosar el hito", "qué tareas hay en este hito"       | Fase 2   |
+| "quiero hacer el diseño", "diseñar esto antes de codear" | Fase 3   |
+| "qué tengo que hacer hoy", "arranco"                     | Fase 4   |
+
 ---
 
 ## 3. Fases del Flujo de Trabajo
@@ -81,100 +98,141 @@ desconocida.
 - **Sesión:** Nueva conversación a partir del PRD aprobado.
 - **Dinámica:** Se descompone el proyecto en una estructura de trabajo (Work Breakdown Structure). Al igual que en la Fase 1, no existen plantillas rígidas: el formato surge de la conversación o de una _skill_ del usuario.
 - **Validación cruzada:** Por defecto escribe el humano y valida la IA, con opción de delegar la redacción a la IA para validación humana.
-- **Cierre de fase:** `/pair:wbs save` valida y commitea la WBS. Se niega si algún hito tiene invariantes rotas: una WBS inválida no se guarda.
+- **Cierre de fase:** `/pair:wbs save` valida y commitea la WBS. Valida **solo estructura**: IDs únicos, títulos que digan qué hay que hacer y ninguna hoja con detalle indentado de formato viejo. Se niega si algo de eso está roto: una WBS inválida no se guarda. El check de cada hoja no se valida acá: vive en el diseño (Fase 3).
 - **Desglose incremental (_rolling wave_):** La WBS no se genera de una. En cada pasada se desglosa el **próximo hito** con sus tareas atómicas; el horizonte grueso del proyecto vive en el PRD, no en la WBS. `/pair:wbs` desglosa un hito y `/pair:wbs 3` pide una ventana de tres. Un hito no tiene archivo en `.pair/wbs/` hasta que se lo desglosa: nada de cascarones vacíos que envejecen y mienten sobre el plan.
+- **Tres preguntas, tres lugares, ninguno repetido:**
+  1. **¿Qué hay que hacer?** → el título de la hoja. Imperativo, concreto, un
+     solo resultado (`Reject rotation if it collides`, no `Rotación`). Si el
+     título necesita un "y", son dos hojas. `/pair:wbs save` rechaza un título
+     que no diga qué hacer.
+  2. **¿Cómo sabemos que está hecho?** → una línea `Check:` dentro del bloque de
+     diseño de la hoja (Fase 3): objetiva, responde _hecho / no hecho_ sin
+     criterio subjetivo (un comando, un test, un resultado observable).
+  3. **¿Cómo se hace?** → el resto de ese bloque de diseño: contratos, casos
+     borde y fronteras. Texto libre.
+
 - **Envoltura mínima de la WBS:** Un archivo por hito en `.pair/wbs/`
-  (`hito-NN.md`) más un índice. El archivo abre con `## Hito N — nombre`; los
-  sub-hitos son headings más profundos. Todo lo demás es texto libre que se
-  preserva.
+  (`hito-NN.md`) más un índice. Los headings y la etiqueta `Check:` son las
+  partes fijas de las que cuelgan los comandos; todo lo demás es texto libre que
+  se preserva. La plantilla es esta:
+
+  ```markdown
+  ## Hito N — nombre
+
+  <prosa opcional: por qué este hito primero, qué NO entra, contexto mínimo>
+
+  - [ ] tNN — título
+  - [ ] tNN — título
+
+  ## Diseño
+
+  ### tNN — título
+
+  Check: <una línea: comando, test o resultado observable>
+
+  <detalle técnico libre: contratos, casos borde, fronteras>
+  ```
+
   1. **El encabezado del hito es el único lugar con prosa:** por qué este hito
      primero, qué **no** entra y el contexto mínimo que la sesión no puede
      adivinar. Es opcional y se carga entero al arrancar.
-  2. **Cada hoja es una línea:** `- [ ] tNN — título · check`. El `·` separa el
-     título del check y el título no lo contiene. Si el título necesita un "y",
-     son dos hojas.
-  3. **El check es lo que se valida:** una línea que responde _hecho / no hecho_
-     sin criterio subjetivo (un comando, un test, un resultado observable). Una
-     hoja sin check no es una hoja: el harness la rechaza con un error.
-  4. **El detalle técnico largo no va en la hoja:** vive en la sección
-     `## Diseño` del hito (Fase 3), que se carga entera una vez por sesión. Un
-     detalle indentado debajo de la hoja es formato viejo: se lee, pero emite un
-     warning de migración.
+  2. **Cada hoja es una línea:** `- [ ] tNN — título`, nada más. El título dice
+     qué hay que hacer y no lleva check ni detalle.
+  3. **El detalle técnico largo no va en la hoja:** vive en la sección
+     `## Diseño` del hito (Fase 3), en el bloque `### tNN` de su hoja, que se
+     carga entero cuando esa hoja es la actual. Un detalle indentado debajo de
+     la hoja es formato viejo: se lee, pero emite un warning de migración.
+  4. **`## Diseño` es solo bloques por hoja:** la sección contiene bloques
+     `### tNN — título` y nada más. El contexto compartido del hito —por qué
+     este hito, qué **no** entra, el contexto mínimo— va en la prosa del
+     encabezado, que es el único lugar donde se lee entero al arrancar. Un
+     párrafo suelto bajo `## Diseño`, fuera de todo bloque `### tNN`, no lo
+     carga `/pair:start` en ningún modo: el harness avisa cuando lo encuentra.
 
-- **Por qué una línea:** de los criterios de atomicidad —un solo resultado
+- **Por qué el título manda:** de los criterios de atomicidad —un solo resultado
   verificable, un solo motivo para tocarse, un check concreto, caber en una
-  pasada, un review y un commit— todos menos el check son consecuencias. Una
-  hoja cuyo check entra en un renglón ya no puede producir dos commits ni saltar
-  entre módulos sin relación. Por eso el criterio se escribe, no se enumera: si
-  el check no entra en un renglón, la hoja no está lista.
+  pasada, un review y un commit— todos menos el check son consecuencias. El
+  check se escribe una sola vez, en el bloque de diseño de la hoja, y es el
+  criterio que cierra el debate: si no entra en un renglón, la hoja no está
+  lista. El título, en cambio, dice qué hay que hacer; si no alcanza para
+  nombrar un solo resultado, es señal de que eran dos hojas.
 
 - **Ejecución y cierre:** Solo las hojas se implementan y un hito se cierra
   cuando todas las suyas están completas. Cada hoja mantiene su estado visible
   (`pendiente` / `completado`) y se trabaja sin releer el PRD: alcanza con la
-  hoja, su check, el encabezado del hito y la Nota de Diseño.
-
-- **Puerta de validación:** Al validar la WBS (Fase 2) cada hoja cuyo check no
-  entre en un renglón se **parte antes de aprobar**, no después. En ejecución la
-  regla se sostiene igual: si al trabajar una hoja aparece un segundo resultado
-  verificable, no se agranda la hoja en caliente — se propone partirla o agregar
-  la nueva hoja como cambio menor, y el trabajo en curso se cierra con lo que ya
-  estaba definido.
+  hoja, su bloque de diseño y el encabezado del hito. La puerta de atomicidad
+  —el `Check:` que entra en un renglón— se valida al guardar el diseño
+  (Fase 3), no acá.
 
 ---
 
 ### Ciclo por Hito (Fases 3 y 4)
 
-A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite hasta que no quedan nodos hoja pendientes. Cada hito pasa opcionalmente por una sesión breve de diseño técnico (Fase 3) y después por su sesión de implementación (Fase 4). Como la WBS es incremental, cerrar el último hito desglosado no termina el proyecto: se vuelve a la Fase 2 para desglosar el siguiente con `/pair:wbs`.
+A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite hasta que no quedan nodos hoja pendientes. Cada hito pasa siempre por una sesión de diseño técnico (Fase 3) —el hito entero o hoja por hoja, según `sesion`— y después por su sesión de implementación (Fase 4). Como la WBS es incremental, cerrar el último hito desglosado no termina el proyecto: se vuelve a la Fase 2 para desglosar el siguiente con `/pair:wbs`.
 
 ---
 
-### Fase 3: Diseño Técnico de Hito (_Just-in-Time Design_, opcional)
+### Fase 3: Diseño Técnico (_Just-in-Time Design_)
 
-- **Sesión:** Nueva conversación enfocada únicamente en el hito actual, antes de escribir código de implementación. **La fase es opcional en todos los hitos:** se corre cuando el hito tiene decisiones técnicas abiertas (contratos, casos borde, fronteras); si el hito es claro, se salta y la hoja de la WBS es el contrato.
-- **Contexto de arranque:** La IA carga el **hito actual de la WBS** y el código existente que sea relevante. El PRD solo se consulta bajo demanda.
+- **Sesión:** Nueva conversación enfocada en el hito actual o en la hoja en curso, antes de escribir código de implementación. **La fase no es opcional:** ninguna hoja se trabaja ni se cierra sin diseño, y ningún hito arranca la Fase 4 sin su diseño completo.
+- **Granularidad según `sesion`:** el artefacto es siempre el mismo —un bloque `### tNN — título` por hoja bajo `## Diseño` en el archivo del hito—; lo único que cambia es cuándo se escribe.
+  - `sesion=por_hito` (por defecto): `/pair:design` diseña el hito entero de una vez, antes de la Fase 4.
+  - `sesion=por_tarea`: `/pair:design` diseña solo la hoja en curso, justo antes de trabajarla. El contexto es la prosa del encabezado del hito en la WBS: no hay sesión de diseño a nivel hito.
+- **Contexto de arranque:** La IA carga el **hito actual de la WBS** y el código existente que sea relevante. Del diseño entra el bloque `### tNN` de la hoja en la que se trabaja: con `por_hito` se recorre el hito hoja por hoja, con `por_tarea` hay una sola. El PRD solo se consulta bajo demanda.
 - **Objetivo:** Resolver todas las decisiones técnicas y ambigüedades del hito _antes_ de programar, evitando interrupciones de diseño durante el _code review_.
 - **Qué debe quedar cerrado (sin escribir implementación; como máximo firmas o tipos):**
-  1. **Contratos y datos:** Interfaces, tipos, firmas de funciones y flujo de datos entre módulos.
-  2. **Comportamiento y casos borde:** Manejo de errores, datos vacíos, estados inválidos y decisiones ante comportamientos alternativos.
-  3. **Fronteras:** Qué archivos o módulos se crean o modifican y qué responsabilidad tiene cada uno.
-- **Documentación y validación cruzada:** Sin templates fijos (surge de la conversación o de una _skill_). Uno propone el diseño del hito y el otro lo desafía y valida.
-- **Salida:** Una **Nota de Diseño del Hito** breve y persistida (como archivo o sección asociada al hito), que sirve como contrato técnico para la Fase 4. Es también donde vive el detalle técnico largo que la hoja no carga: reglas, contratos, contratos de datos y riesgos. `/pair:design save <nota>` la guarda y la commitea con la WBS del hito.
+  1. **El `Check:` de cada hoja:** una línea que responde _hecho / no hecho_ sin criterio subjetivo (un comando, un test, un resultado observable). Es lo que después se valida y lo que cierra la hoja.
+  2. **Contratos y datos:** Interfaces, tipos, firmas de funciones y flujo de datos entre módulos.
+  3. **Comportamiento y casos borde:** Manejo de errores, datos vacíos, estados inválidos y decisiones ante comportamientos alternativos.
+  4. **Fronteras:** Qué archivos o módulos se crean o modifican y qué responsabilidad tiene cada uno.
+- **Puerta de atomicidad (`/pair:design save`):** valida que cada hoja que se está diseñando tenga su bloque con un `Check:` que entre en un renglón. Si no entra, la hoja se **parte ahí mismo**, como cambio menor, antes de aprobar el diseño: con `por_hito`, todas las hojas en una pasada; con `por_tarea`, la hoja en curso. En ejecución la regla se sostiene igual: si al trabajar una hoja aparece un segundo resultado verificable, no se agranda la hoja en caliente — se propone partirla o agregar la nueva hoja como cambio menor, y el trabajo en curso se cierra con lo que ya estaba definido.
+- **Sin fallback:** una hoja sin bloque de diseño con su `Check:` no se trabaja ni se cierra, y un hito no arranca la Fase 4 con el diseño incompleto: con `por_hito`, todas sus hojas diseñadas; con `por_tarea`, la hoja en curso.
+- **Documentación y validación cruzada:** Sin templates fijos (surge de la conversación o de una _skill_). Uno propone el diseño y el otro lo desafía y valida.
+- **Salida:** La **Nota de Diseño del Hito**, persistida en la sección `## Diseño` del archivo del hito, que sirve como contrato técnico para la Fase 4. Es también donde vive el detalle técnico largo que la hoja no carga: reglas, contratos de datos y riesgos. `/pair:design save` la guarda y la commitea con la WBS del hito. No hay `/pair:plan`: el diseño es un solo comando y los pasos de la hoja se derivan de él en la Fase 4.
 
 ---
 
 ### Fase 4: Implementación
 
-- **Sesión:** Nueva conversación limpia por unidad de trabajo: el hito entero (`sesion=por_hito`, por defecto) o una sola hoja (`sesion=por_tarea`). Si la ventana de contexto se llena durante un hito extenso, el usuario puede abrir una sesión nueva y retomar con `/pair:start`: con `por_hito` la continuación es exacta desde el estado de la WBS; con `por_tarea` no hay continuación exacta, porque el plan de tarea no se persiste y el arranque lo vuelve a derivar (ver el punto 2).
+- **Sesión:** Nueva conversación limpia por unidad de trabajo: el hito entero (`sesion=por_hito`, por defecto) o una sola hoja (`sesion=por_tarea`). Si la ventana de contexto se llena durante un hito extenso, el usuario puede abrir una sesión nueva y retomar con `/pair:start`: con `por_hito` la continuación es exacta desde el estado de la WBS; con `por_tarea` no hay continuación exacta, porque los pasos de la hoja no se persisten y el arranque los vuelve a derivar de su bloque de diseño (ver el punto 2).
 
 #### Protocolo interno de una sesión de implementación
 
 1. **Arranque de sesión:**
-   - La IA carga únicamente el **hito actual de la WBS**: su encabezado, las hojas como índice de una línea (ID, título, check y estado), la **Nota de Diseño del Hito** (si existe) y la configuración activa de Pair (junto con el `AGENTS.md` / _skills_ del proyecto). El resto se consulta bajo demanda con `/pair:task tNN`.
+   - La IA hidrata la sesión según `sesion`:
+
+     | `sesion`    | `/pair:start` carga                                                                                                                               | Bajo demanda                                                                  |
+     | :---------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------- |
+     | `por_hito`  | prosa del encabezado del hito + índice de hojas (una línea cada una: ID, título y estado) + el bloque `### tNN` de diseño de la **hoja en curso** | el bloque de la hoja siguiente cuando pasa a ser la actual (`/pair:task tNN`) |
+     | `por_tarea` | la hoja en curso y su bloque `### tNN` de diseño                                                                                                  | nada más: la sesión es esa hoja                                               |
+
+   - El diseño se carga siempre **por hoja**, en los dos modos. Lo que cambia con `sesion` es el alcance del índice —el hito entero o una sola hoja—, es decir, cuántas hojas recorre la conversación. Con `por_hito` el arranque **no** carga la sección `## Diseño` completa: los bloques de las demás hojas se piden cuando hacen falta.
+   - Junto con eso entran la configuración activa de Pair y el `AGENTS.md` / _skills_ del proyecto. El resto se consulta bajo demanda con `/pair:task tNN`.
    - **El arranque contesta qué se hace hoy.** Qué contesta depende de `sesion`:
-     - Con `sesion=por_hito`, una línea con la hoja en curso y su check, y se detiene: no explica el mecanismo de la hoja, no propone un plan ni adelanta pasos. La Nota de Diseño del Hito es la guía y la IA ejecuta. El humano trabaja y pregunta; ahí empieza la sesión de verdad.
-     - Con `sesion=por_tarea`, anuncia la hoja en curso en una línea y **propone el plan de tarea** (ver el punto 2). La propuesta de plan es implícita en `/pair:start`: el pedido es el arranque mismo.
-   - El arranque **no construye diseño porque sí** en ningún modo: `/pair:design` sigue necesitando pedido explícito también en `por_tarea`.
+     - Con `sesion=por_hito`, una línea con la hoja en curso, y se detiene: no explica el mecanismo de la hoja, no propone un plan ni adelanta pasos. El bloque de diseño de esa hoja es la guía y la IA ejecuta. El humano trabaja y pregunta; ahí empieza la sesión de verdad.
+     - Con `sesion=por_tarea`, anuncia la hoja en curso en una línea y **propone los pasos de la hoja** (ver el punto 2). La propuesta es implícita en `/pair:start`: el pedido es el arranque mismo.
+   - El arranque **no construye diseño porque sí**: si falta el bloque de diseño de la hoja en curso o su `Check:`, no lo inventa — lo dice y pide `/pair:design` antes de seguir.
    - El arranque **no repite las reglas del protocolo**: viven en la _skill_ de Pair, que Pi carga en cada comando `/pair:*`. Duplicarlas en la hidratación convertía el arranque en un muro de texto que el humano tenía que leer dos veces.
    - El PRD **no** se carga por defecto; solo se consulta bajo demanda ante dudas de negocio o alcance.
-   - Con `sesion=por_tarea`, la hidratación incluye además **la hoja de esta sesión** (ID, título y su check) y la sesión termina al cerrarla: la hoja siguiente va en una conversación nueva. Con `sesion=por_hito`, la conversación recorre todas las hojas del hito.
+   - Con `sesion=por_tarea`, la hidratación es exactamente **esa hoja y su bloque de diseño**: no hay índice del hito ni hojas vecinas, y la sesión termina al cerrarla —la hoja siguiente va en una conversación nueva—. Con `sesion=por_hito`, la conversación recorre todas las hojas del hito, una por vez, y el bloque de diseño de cada una entra cuando pasa a ser la actual.
 
-2. **Plan de tarea (`sesion=por_tarea`):**
-   - Es el esqueleto de pasos con el que se trabaja la hoja, y se avanza **de a un paso**. La **Nota de Diseño del Hito** es el contrato; el código lo escribe el humano o, con `implementador=ia`, la IA al ejecutar la hoja, pero nunca en el plan.
-   - **El plan no se persiste:** vive y muere con la conversación. Si la sesión se pierde, un `/pair:start` nuevo lo vuelve a derivar del check de la hoja, la Nota de Diseño y el código ya escrito: el plan anterior no se recupera.
-   - **Las reglas detalladas viven en la skill de Pair (Fase 4)**, que es la fuente autoritativa: formulario del primer paso, formulario recursivo, qué describe un paso y qué hacer con una hoja que no está lista. Acá solo va el resumen.
+2. **Pasos de la hoja (`sesion=por_tarea`):**
+   - Son el esqueleto de pasos con el que se trabaja la hoja, derivados de su bloque de diseño, y se avanza **de a un paso**. Ese diseño es el contrato; el código lo escribe el humano o, con `implementador=ia`, la IA al ejecutar la hoja, pero nunca en los pasos.
+   - **Los pasos no se persisten:** viven y mueren con la conversación y no son un artefacto de Pair. Si la sesión se pierde, un `/pair:start` nuevo los vuelve a derivar del `Check:` de la hoja, de su bloque de diseño y del código ya escrito: los pasos anteriores no se recuperan. Se derivan en cada arranque porque **envejecen apenas cambia el primer archivo**; el check y los contratos no.
+   - **Las reglas detalladas viven en la skill de Pair (Fase 4)**, que es la fuente autoritativa: formulario del primer paso, formulario recursivo, qué describe un paso y qué hacer si el bloque de diseño no alcanza. Acá solo va el resumen.
 
 3. **Ejecución por nodo hoja (micro-loop):**
-   - **Modo `humano` (por defecto):** El humano implementa la tarea siguiendo el diseño acordado. La IA opera en modo **navegador** (responde dudas, busca referencias, actúa de _sparring_) y tiene **prohibido modificar código** sin permiso explícito. Con `sesion=por_tarea` y un plan de tarea activo, la IA además **guía la sesión paso a paso** (ver el punto 2), con la misma prohibición de tocar código sin permiso explícito. Con `sesion=por_hito` la IA sigue operando solo como navegador. El humano puede delegar tareas puntuales a la IA si lo desea.
+   - **Modo `humano` (por defecto):** El humano implementa la tarea siguiendo el diseño acordado. La IA opera en modo **navegador** (responde dudas, busca referencias, actúa de _sparring_) y tiene **prohibido modificar código** sin permiso explícito. Con `sesion=por_tarea` y los pasos de la hoja ya propuestos, la IA además **guía la sesión paso a paso** (ver el punto 2), con la misma prohibición de tocar código sin permiso explícito. Con `sesion=por_hito` la IA sigue operando solo como navegador. El humano puede delegar tareas puntuales a la IA si lo desea.
    - **Modo `ia`:** La IA implementa exclusivamente el nodo hoja en curso respetando la Nota de Diseño del Hito.
 
 4. **Review cruzado (puerta de calidad):**
-   - **Si implementó el humano → revisa la IA:** Verifica lógica, posibles bugs, compilación sin errores ni _warnings_, cumplimiento exacto de la tarea y **adherencia a la Nota de Diseño del Hito** cuando existe (si no hay nota, el alcance es la hoja de la WBS).
+   - **Si implementó el humano → revisa la IA:** Verifica lógica, posibles bugs, compilación sin errores ni _warnings_, cumplimiento exacto de la tarea y **adherencia al bloque de diseño de la hoja**. El resto del diseño del hito no se precarga: se consulta bajo demanda si la revisión lo necesita.
      - _Regla anti-fricción:_ La IA no reabre debates de diseño ya resueltos en la Fase 3. Si detecta una posible mejora de diseño nueva, la menciona como observación menor sin frenar la tarea ni cambiar el contrato en caliente (salvo que exista un bloqueo técnico real).
      - Si encuentra errores reales, reporta qué corregir y vuelven a iterar (sin editar código salvo autorización).
    - **Si implementó la IA → revisa el humano:** Inspecciona el cambio acotado y aprueba o solicita ajustes.
 
 5. **Cierre de tarea:**
-   - Aprobado el review, se marca el nodo hoja como completado en la WBS.
+   - Aprobado el review y cumplido el `Check:` de la hoja, se marca el nodo hoja como completado en la WBS.
    - Si `frecuencia_commit == por_tarea`, se ejecutan los commits según el `modo_commit` configurado: primero el del trabajo y después el de los documentos (PRD y WBS).
    - Si `frecuencia_push == por_tarea`, la rama se pushea según el `modo_push` configurado; además, se pushea siempre que este cierre haya commiteado.
 
@@ -182,7 +240,7 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
    - Al completar todos los nodos hoja del hito, se realiza una verificación rápida de integración del conjunto.
    - Si `frecuencia_commit == por_hito`, se ejecutan los commits según el `modo_commit` configurado (trabajo y, aparte, documentos).
    - Si `frecuencia_push == por_hito`, la rama se pushea según el `modo_push` configurado; además, se pushea siempre que este cierre haya commiteado.
-   - Se cierra la sesión. El hito siguiente se desglosa primero con `/pair:wbs` en una sesión nueva (Fase 2) y después arranca su Fase 4; si tiene decisiones técnicas abiertas, pasa antes por la Fase 3.
+   - Se cierra la sesión. El hito siguiente se desglosa primero con `/pair:wbs` en una sesión nueva (Fase 2), pasa después por su Fase 3 (diseño, con la granularidad que fija `sesion`) y recién entonces arranca su Fase 4.
 
 ---
 
@@ -193,8 +251,8 @@ La WBS no es un documento estático; evoluciona junto con el proyecto mediante d
 ### Cambios menores (en caliente)
 
 - **Cuándo aplica:** Durante la Fase 3 o la Fase 4 surge la necesidad de agregar una tarea atómica no prevista (un test adicional, un _helper_, un ajuste menor) dentro del alcance del hito actual.
-- **Procedimiento:** Cualquiera de las dos partes propone la nueva hoja, la otra valida y se agrega a la WBS con su check (`/pair:change menor "Título" :: check`); el detalle técnico va a la Nota de Diseño del Hito si corresponde. Se continúa en la misma sesión.
-- **Límite:** La hoja agregada cumple la misma regla que las de la Fase 2: un título y un check que entre en un renglón. Si el ajuste no cabe en una sola hoja, se proponen varias hojas separadas; si además cambia el alcance, es un cambio mayor.
+- **Procedimiento:** Cualquiera de las dos partes propone la nueva hoja, la otra valida y se agrega con `/pair:change menor "Título"`: el comando agrega la hoja a la WBS y le crea su bloque de diseño con un `Check:` pendiente. Se continúa en la misma sesión.
+- **Límite:** El cambio no se cierra sin un `Check:` que entre en un renglón —el comando lo rechaza—. Si el ajuste no cabe en una sola hoja, se proponen varias hojas separadas; si además cambia el alcance, es un cambio mayor.
 
 ### Cambios mayores (cambio de alcance)
 
