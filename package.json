@@ -41,7 +41,7 @@
       "./src/index.ts"
     ],
     "skills": [
-      "./skills/pair"
+      "./skills"
     ]
   }
 }
