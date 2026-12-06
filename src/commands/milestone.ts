@@ -5,10 +5,7 @@ import type {
 
 import type { PairSessionState } from '../state.ts'
 
-import {
-  hydrationMessage,
-  leafAnnounceMessage,
-} from '../protocol.ts'
+import { hydrationMessage, leafAnnounceMessage } from '../protocol.ts'
 import {
   type MilestoneFile,
   findActiveMilestoneFile,
@@ -160,7 +157,7 @@ function registerTaskCommand(pi: ExtensionAPI, state: PairSessionState): void {
         ctx.ui.notify(
           leaf
             ? 'La hoja no tiene ID; corregila con /pair:wbs (se auto-asignan al agregar tareas).'
-            : 'No quedan hojas pendientes en este hito: la última hoja lo cerró con /pair:done.',
+            : 'No quedan hojas pendientes en este hito: si el hito no está cerrado, cerralo con /pair:done.',
           leaf ? 'error' : 'info',
         )
         return
