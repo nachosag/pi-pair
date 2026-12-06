@@ -1,4 +1,4 @@
-import type { PairConfig } from './config.ts'
+import type { PairConfig, Sesion } from './config.ts'
 
 /**
  * Runtime protocol messages. They speak Spanish because the Pair spec
@@ -114,38 +114,53 @@ export function iaImplementLeafMessage(
 
 export function designPhaseMessage(opts: {
   milestoneTitle: string
+  sesion: Sesion
+  /** Leaves of the milestone still missing their `Check:` (por_hito). */
+  missing: { id: string | null; title: string }[]
+  /** The leaf in curso and its existing block, if any (por_tarea). */
+  leaf: { id: string; title: string; block: string | null } | null
   slice: string
-  designNote: string | null
 }): string {
   const lines = [
-    '[Pair — Fase 3: Diseño Técnico de Hito (opcional)]',
-    `Hito: "${opts.milestoneTitle}". Sesión enfocada únicamente en este hito, antes de escribir código de implementación.`,
+    '[Pair — Fase 3: Diseño Técnico (obligatoria)]',
+    `Hito: "${opts.milestoneTitle}". Sesión enfocada en este hito, antes de escribir código de implementación; como máximo firmas o tipos.`,
     '',
-    'Objetivo: resolver todas las decisiones técnicas y ambigüedades del hito antes de programar. Sin escribir implementación; como máximo firmas o tipos. Qué debe quedar cerrado:',
-    '1. Contratos y datos: interfaces, tipos, firmas de funciones y flujo de datos entre módulos.',
-    '2. Comportamiento y casos borde: manejo de errores, datos vacíos, estados inválidos y decisiones ante comportamientos alternativos.',
-    '3. Fronteras: qué archivos o módulos se crean o modifican y qué responsabilidad tiene cada uno.',
+    opts.sesion === 'por_hito'
+      ? 'Granularidad (sesion=por_hito): diseñás el hito entero de una vez. Ninguna hoja se trabaja ni se cierra sin su bloque de diseño.'
+      : 'Granularidad (sesion=por_tarea): diseñás solo la hoja en curso, justo antes de trabajarla.',
     '',
-    'En el formato C la hoja de la WBS es una línea con su check, así que el detalle técnico largo vive acá: reglas, contratos, contratos de datos y riesgos que la hoja no puede cargar.',
-    '',
-    'Validación cruzada: uno propone el diseño y el otro lo desafía y valida. Nadie aprueba su propio texto.',
+    'Un bloque por hoja, dentro de ## Diseño:\n### tNN — título\nCheck: <una línea que responde hecho / no hecho>\ndetalle: contratos, casos borde y fronteras',
   ]
-  if (opts.designNote) {
+  if (opts.sesion === 'por_tarea' && opts.leaf) {
+    const block =
+      opts.leaf.block === null
+        ? 'La hoja todavía no tiene bloque de diseño: proponelo en esta sesión.'
+        : `Bloque actual:\n\n${opts.leaf.block}`
     lines.push(
       '',
-      'Ya existe una Nota de Diseño para este hito (la de abajo): leela y desafiala buscando vacíos o contradicciones. Actualizala solo con acuerdo explícito.',
+      `Hoja en curso: ${opts.leaf.id} — ${opts.leaf.title}`,
       '',
-      'Nota de Diseño actual:',
-      '',
-      opts.designNote,
+      block,
     )
   } else {
-    lines.push(
-      '',
-      'Cuando el diseño quede cerrado y validado, guardalo con /pair:design save <nota>: queda como sección ## Diseño dentro del archivo del hito y sirve como contrato técnico para la Fase 4.',
+    const head =
+      opts.missing.length > 0
+        ? `Hojas sin Check: (${opts.missing.length}):`
+        : 'Todas las hojas del hito ya tienen su Check:.'
+    const list = opts.missing.map(
+      (leaf) => `- ${leaf.id ?? 's/ID'} — ${leaf.title}`,
     )
+    lines.push('', head, ...list)
   }
-  lines.push('', 'Hito actual de la WBS:', '', opts.slice)
+  const label =
+    opts.sesion === 'por_tarea'
+      ? 'Contexto del hito:'
+      : 'Hito actual de la WBS:'
+  if (opts.slice.trim() !== '') lines.push('', label, '', opts.slice.trim())
+  lines.push(
+    '',
+    'Cerrá el diseño con /pair:design save <nota> (bloques ### tNN — título). Es la puerta de atomicidad: valida un Check: de un renglón por hoja diseñada; si un check no entra en un renglón, la hoja se parte como cambio menor (/pair:change menor).',
+  )
   return lines.join('\n')
 }
 

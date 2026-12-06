@@ -7,6 +7,12 @@ import {
   wbsIndexPath,
   wbsMilestoneFiles,
 } from './config.ts'
+import {
+  type DesignScope,
+  type Fail,
+  designNoteUpdate,
+} from './store-design.ts'
+import { DESIGN_HEADING, SECTION_HEADING } from './wbs-design.ts'
 import { type WbsIssue, validateWbs } from './wbs-validate.ts'
 import {
   type WbsDoc,
@@ -178,55 +184,63 @@ export function addLeafToMilestone(
   return { ok: true, id: result.id }
 }
 
-const DESIGN_HEADING = /^##\s+Diseño\b.*$/u
+/** `## Diseño` bounds inside the file: its heading line and the line after it. */
+function designRange(lines: string[]): [number, number] {
+  const at = lines.findIndex((l) => DESIGN_HEADING.test(l))
+  if (at === -1) return [-1, -1]
+  let end = at + 1
+  while (end < lines.length && !SECTION_HEADING.test(lines.at(end) ?? '')) end++
+  return [at, end]
+}
 
 /**
- * Persist the milestone design note (Nota de Diseño del Hito) as a `## Diseño`
- * section inside the milestone's own file, replacing any previous note.
+ * Save a design note (`### tNN` blocks) into the milestone's `## Diseño`,
+ * merged by leaf id. The note rules and the atomicity gate live in
+ * store-design.ts: they run before this writes, so a rejected save leaves the
+ * file byte-identical.
  */
 export function saveDesignNote(
   root: string,
   milestoneNumber: number,
   note: string,
-): { ok: true } | { ok: false; error: string } {
+  scope: DesignScope,
+): { ok: true } | Fail {
   const mf = readMilestoneFiles(root).files.find(
     (f) => f.number === milestoneNumber,
   )
   if (!mf)
     return { ok: false, error: `No encontré el Hito ${milestoneNumber}.` }
-  if (note.split('\n').some((l) => /^##\s/u.test(l.trim()))) {
-    return {
-      ok: false,
-      error:
-        'La nota no puede contener headings de nivel 2 (##): romperían la sección ## Diseño del hito. Usá ### o texto plano.',
-    }
-  }
   const lines = mf.text.split('\n')
-  const headingAt = lines.findIndex((l) => DESIGN_HEADING.test(l))
-  const section = ['## Diseño', '', ...note.trim().split('\n'), '']
-  if (headingAt === -1) {
-    const trimmed = mf.text.trimEnd()
-    writeBack(root, mf, `${trimmed}\n\n${section.join('\n').trimEnd()}\n`)
-    return { ok: true }
-  }
-  let end = headingAt + 1
-  while (end < lines.length && !/^##\s+/u.test(lines[end] ?? '')) end++
-  lines.splice(headingAt, end - headingAt, ...section)
-  writeBack(root, mf, lines.join('\n'))
+  const [at, end] = designRange(lines)
+  const update = designNoteUpdate({
+    note,
+    section: at === -1 ? [] : lines.slice(at + 1, end),
+    leaves: mf.doc.milestones[0]!.leaves.flatMap((l) => (l.id ? [l.id] : [])),
+    scope,
+    milestoneNumber,
+  })
+  if (!update.ok) return update
+  const body = ['## Diseño', '', ...update.body, '']
+  if (at !== -1) lines.splice(at, end - at, ...body)
+  const text =
+    at === -1
+      ? `${mf.text.trimEnd()}\n\n${body.join('\n').trimEnd()}\n`
+      : lines.join('\n')
+  writeBack(root, mf, text)
   return { ok: true }
 }
 
-/** Free text under the milestone file's `## Diseño` section, if any. */
+/** The milestone's `## Diseño` section as written, if there is one. */
 export function readDesignNote(mf: MilestoneFile): string | null {
   const lines = mf.text.split('\n')
-  const headingAt = lines.findIndex((l) => DESIGN_HEADING.test(l))
-  if (headingAt === -1) return null
-  const note: string[] = []
-  for (let i = headingAt + 1; i < lines.length; i++) {
-    if (/^##\s+/u.test(lines[i] ?? '')) break
-    note.push(lines[i] ?? '')
-  }
-  const text = note.join('\n').trim()
+  const [at, end] = designRange(lines)
+  const text =
+    at === -1
+      ? ''
+      : lines
+          .slice(at + 1, end)
+          .join('\n')
+          .trim()
   return text === '' ? null : text
 }
 

@@ -154,71 +154,126 @@ describe('leaf mutations sync the index', () => {
   })
 })
 
-describe('design note lives inside the milestone file', () => {
-  test('saveDesignNote agrega sección ## Diseño y readDesignNote la devuelve', () => {
-    const root = tmpRoot()
-    seedWbs(root)
-    saveDesignNote(root, 1, 'Contratos: `parseWbs(text)`.')
-    const text = fs.readFileSync(
-      path.join(root, '.pair', 'wbs', 'hito-01.md'),
-      'utf8',
-    )
-    expect(text).toContain('## Diseño')
-    expect(text).toContain('Contratos: `parseWbs(text)`.')
+type Scope = { sesion: 'por_hito' | 'por_tarea'; leafId: string | null }
+type Note = { ok: true } | { ok: false; error: string }
+const porTarea = (leafId: string): Scope => ({ sesion: 'por_tarea', leafId })
+const porHito: Scope = { sesion: 'por_hito', leafId: null }
+
+function blk(id: string, check: string): string {
+  return `### ${id} — Hoja ${id}\n\nCheck: ${check}`
+}
+
+function seedDesign(): string {
+  const root = tmpRoot()
+  seedWbs(root)
+  return root
+}
+
+function hitoText(root: string): string {
+  return fs.readFileSync(path.join(root, '.pair', 'wbs', 'hito-01.md'), 'utf8')
+}
+
+function saveNote(root: string, note: string, scope: Scope): Note {
+  return saveDesignNote(root, 1, note, scope)
+}
+
+function rejectNote(root: string, note: string, scope: Scope): string {
+  const before = hitoText(root)
+  const r = saveNote(root, note, scope)
+  expect(r.ok).toBe(false)
+  expect(hitoText(root)).toBe(before)
+  return r.ok ? '' : r.error
+}
+
+function blocksOf(root: string): { id: string; check: string | null }[] {
+  return readMilestoneFiles(root).files[0]!.doc.milestones[0]!.designBlocks
+}
+
+describe('Nota de Diseño: merge por id y puerta de atomicidad', () => {
+  test('escribe ## Diseño y readDesignNote lo devuelve', () => {
+    const root = seedDesign()
+    const r = saveNote(root, blk('t01', 'el ADR existe'), porTarea('t01'))
+    expect(r.ok).toBe(true)
+    expect(hitoText(root)).toContain('## Diseño')
     const { files } = readMilestoneFiles(root)
-    expect(readDesignNote(files[0]!)).toBe('Contratos: `parseWbs(text)`.')
+    expect(readDesignNote(files[0]!)).toContain('Check: el ADR existe')
   })
 
-  test('rechaza notas con headings de nivel 2 (romperían la sección ## Diseño)', () => {
-    const root = tmpRoot()
-    seedWbs(root)
-    const result = saveDesignNote(root, 1, '## Contratos\n\n- `parseWbs(text)`')
-    expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toContain('##')
-    const text = fs.readFileSync(
-      path.join(root, '.pair', 'wbs', 'hito-01.md'),
-      'utf8',
-    )
-    expect(text).not.toContain('## Contratos')
+  test('mergea por id: guardar una hoja conserva el bloque de la otra', () => {
+    const root = seedDesign()
+    saveNote(root, blk('t01', 'v1'), porTarea('t01'))
+    saveNote(root, blk('t02', 'v2'), porTarea('t02'))
+    saveNote(root, blk('t01', 'v3'), porTarea('t01'))
+    const got = blocksOf(root).map((b) => `${b.id}:${b.check}`)
+    expect(got).toEqual(['t01:v3', 't02:v2'])
   })
 
-  test('el checklist dentro de la nota no se parsea como tareas de la WBS', () => {
-    const root = tmpRoot()
-    seedWbs(root)
-    saveDesignNote(root, 1, 'Ideas sueltas:\n\n- [ ] fake — tarea inyectada')
-    const { files } = readMilestoneFiles(root)
-    const leaves = files[0]!.doc.milestones[0]!.leaves
-    expect(leaves.map((l) => l.title)).not.toContain('fake — tarea inyectada')
+  test('rechaza un bloque huérfano sin escribir nada', () => {
+    const error = rejectNote(seedDesign(), blk('t09', 'x'), porTarea('t09'))
+    expect(error).toContain('t09')
+  })
+
+  test('con por_hito toda hoja necesita su bloque con un Check:', () => {
+    const error = rejectNote(seedDesign(), blk('t01', 'ok'), porHito)
+    expect(error).toContain('t02')
+    expect(error).toContain('/pair:change menor')
+  })
+
+  test('con por_tarea alcanza con el bloque de la hoja en curso', () => {
+    const root = seedDesign()
+    const r = saveNote(root, blk('t01', 'el ADR existe'), porTarea('t01'))
+    expect(r.ok).toBe(true)
+    expect(blocksOf(root).map((b) => b.id)).toEqual(['t01'])
+  })
+
+  test('con por_tarea la hoja en curso sin bloque no aprueba', () => {
+    const error = rejectNote(seedDesign(), blk('t01', 'ok'), porTarea('t02'))
+    expect(error).toContain('t02')
+    expect(error).toContain('/pair:change menor')
+  })
+
+  test('rechaza un Check: que no entra en un renglón o quedó vacío', () => {
+    const dos = '### t01 — Hoja t01\n\nCheck: los tests pasan\n  y el build'
+    const error = rejectNote(seedDesign(), dos, porTarea('t01'))
+    expect(error).toContain('t01')
+    expect(error).toContain('no entra en un renglón')
+    const vacío = '### t01 — Hoja t01\n\nCheck:\nlos tests pasan'
+    expect(rejectNote(seedDesign(), vacío, porTarea('t01'))).toContain(
+      'renglón',
+    )
+  })
+
+  test('rechaza texto suelto fuera de los bloques', () => {
+    const note = `Contratos: \`parseWbs(text)\`.\n\n${blk('t01', 'ok')}`
+    const error = rejectNote(seedDesign(), note, porTarea('t01'))
+    expect(error).toContain('fuera de los bloques')
+  })
+
+  test('una nota sin bloques ### tNN no es una nota de diseño', () => {
+    expect(saveNote(seedDesign(), 'versión 1', porHito).ok).toBe(false)
+  })
+
+  test('rechaza notas con headings de nivel 2 (romperían ## Diseño)', () => {
+    const note = '## Contratos\n\n- `parseWbs(text)`'
+    expect(rejectNote(seedDesign(), note, porHito)).toContain('##')
+  })
+
+  test('el checklist del bloque no se parsea como hoja de la WBS', () => {
+    const root = seedDesign()
+    const note = `${blk('t01', 'ok')}\n\n- [ ] fake — inyectada`
+    expect(saveNote(root, note, porTarea('t01')).ok).toBe(true)
+    const leaves = readMilestoneFiles(root).files[0]!.doc.milestones[0]!.leaves
+    expect(leaves.map((l) => l.title)).not.toContain('fake — inyectada')
     expect(leaves).toHaveLength(2)
   })
 
-  test('agregar una hoja tras guardar nota no la pone dentro de ## Diseño', () => {
-    const root = tmpRoot()
-    seedWbs(root)
-    // Nota con checklist inyectado: antes hacía que addLeaf insertara
-    // debajo de ## Diseño y el próximo save borrara la hoja.
-    saveDesignNote(root, 1, 'Ideas:\n\n- [ ] fake — tarea inyectada')
+  test('agregar una hoja después del save no la mete en ## Diseño', () => {
+    const root = seedDesign()
+    saveNote(root, blk('t01', 'ok'), porTarea('t01'))
     addLeafToMilestone(root, 1, 'Hoja nueva', 'el check corre')
-    saveDesignNote(root, 1, 'Nota v2')
-    const text = fs.readFileSync(
-      path.join(root, '.pair', 'wbs', 'hito-01.md'),
-      'utf8',
-    )
-    expect(text).toContain('- [ ] t03 — Hoja nueva')
-    expect(text).toContain('Nota v2')
-  })
-
-  test('una segunda nota reemplaza la anterior sin duplicar', () => {
-    const root = tmpRoot()
-    seedWbs(root)
-    saveDesignNote(root, 1, 'versión 1')
-    saveDesignNote(root, 1, 'versión 2')
-    const text = fs.readFileSync(
-      path.join(root, '.pair', 'wbs', 'hito-01.md'),
-      'utf8',
-    )
-    expect(text.match(/## Diseño/gu)).toHaveLength(1)
-    expect(text).not.toContain('versión 1')
+    saveNote(root, blk('t02', 'corre'), porTarea('t02'))
+    expect(hitoText(root)).toContain('- [ ] t03 — Hoja nueva')
+    expect(hitoText(root)).toContain('### t02 — Hoja t02')
   })
 })
 
