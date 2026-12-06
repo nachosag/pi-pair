@@ -3,6 +3,7 @@ import type {
   ExtensionCommandContext,
 } from '@earendil-works/pi-coding-agent'
 
+import type { PairConfig } from '../config.ts'
 import type { PairSessionState } from '../state.ts'
 
 import { closeGitNotes } from '../commit-notes.ts'
@@ -38,6 +39,22 @@ function resolveLeaf(
 /** Git notes of a close, appended to the notify only when there are some. */
 function notesSuffix(notes: string[]): string {
   return notes.length > 0 ? ` ${notes.join(' ')}` : ''
+}
+
+/**
+ * Whether the milestone close has a commit/push cycle of its own to run.
+ *
+ * One /pair:done runs at most one cycle: closeGitNotes commits only for the
+ * frequency it is given (and pushes for that frequency, or when it committed).
+ * With frecuencia_commit=por_hito the leaf close does nothing and the cycle
+ * belongs to the milestone close. With por_tarea the leaf close already ran it,
+ * so a second cycle would only repeat its push, or re-ask for a commit the
+ * human just declined. Commits off is the exception: nothing was committed, so
+ * the por_hito push still belongs to this close.
+ */
+function milestoneCloseNeedsCycle(config: PairConfig): boolean {
+  if (config.frecuencia_commit === 'por_hito') return true
+  return config.modo_commit === 'off' && config.frecuencia_push === 'por_hito'
 }
 
 export function registerQualityCommands(
@@ -118,9 +135,12 @@ export function registerQualityCommands(
       }
       state.currentLeafId = null
       // The last pending leaf closes the milestone in the same handler: the
-      // integration-verification message plus the por_hito commit, so closing
-      // a milestone never needs a second command.
-      const closesMilestone = pendingLeaves(milestone).length - 1 === 0
+      // integration-verification message plus the por_hito close, so closing a
+      // milestone never needs a second command. The count comes from the doc
+      // captured before markLeafDoneInMilestone wrote the file, so the leaf just
+      // closed still counts as pending: hence the `- 1`.
+      const pendingAfterClose = pendingLeaves(milestone).length - 1
+      const closesMilestone = pendingAfterClose === 0
       if (closesMilestone) {
         pi.sendUserMessage(
           milestoneCloseMessage(milestone.title, milestone.leaves.length),
@@ -131,14 +151,19 @@ export function registerQualityCommands(
         workMessage: `pair: ${leaf.id} — ${leaf.title}`,
         docsSubject: `hito ${mf.number ?? milestone.number}, ${leaf.id} completada`,
       })
+      // The two closeGitNotes calls do not mean "always two commits": config
+      // gating decides which one fires. Each commits only for its own frequency,
+      // and the second one runs only when it has a cycle left to do.
       if (closesMilestone) {
-        notes.push(
-          ...(await closeGitNotes(ctx, cfg.config, {
-            frequency: 'por_hito',
-            workMessage: `pair: cierre del hito "${milestone.title}"`,
-            docsSubject: `cierre del hito ${mf.number ?? milestone.number}`,
-          })),
-        )
+        if (milestoneCloseNeedsCycle(cfg.config)) {
+          notes.push(
+            ...(await closeGitNotes(ctx, cfg.config, {
+              frequency: 'por_hito',
+              workMessage: `pair: cierre del hito "${milestone.title}"`,
+              docsSubject: `cierre del hito ${mf.number ?? milestone.number}`,
+            })),
+          )
+        }
         state.milestone = null
         ctx.ui.notify(
           `${leaf.id} completada en la WBS. Hito "${milestone.title}" cerrado: verificá la integración con la IA antes de seguir.${notesSuffix(notes)}`,
@@ -149,7 +174,7 @@ export function registerQualityCommands(
       const milestoneNote =
         cfg.config.sesion === 'por_tarea'
           ? ' Cerrá esta sesión: la hoja siguiente va en una conversación nueva con /pair:start.'
-          : ` Hojas pendientes del hito: ${pendingLeaves(milestone).length - 1}.`
+          : ` Hojas pendientes del hito: ${pendingAfterClose}.`
       ctx.ui.notify(
         `${leaf.id} completada en la WBS.${milestoneNote}${notesSuffix(notes)}`,
         'info',

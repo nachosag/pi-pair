@@ -119,12 +119,31 @@ describe('config legacy: las claves removidas se ignoran al cargar', () => {
     }
   })
 
-  test('una clave desconocida tampoco rompe la carga', () => {
+  test('una clave desconocida rompe la carga en vez de caer al default', () => {
     const root = seedConfig(JSON.stringify({ region: 'ar' }))
     try {
       const result = loadConfig(root)
-      expect(result.ok).toBe(true)
-      if (result.ok) expect(result.config).toEqual(DEFAULT_CONFIG)
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.errors).toEqual([
+          'clave desconocida: region (válidas: frecuencia_commit, modo_commit, frecuencia_push, modo_push, sesion)',
+        ])
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test('una clave válida mal escrita se rechaza, no se adivina', () => {
+    const root = seedConfig(JSON.stringify({ sesio: 'por_hito' }))
+    try {
+      const result = loadConfig(root)
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.errors).toEqual([
+          'clave desconocida: sesio (válidas: frecuencia_commit, modo_commit, frecuencia_push, modo_push, sesion)',
+        ])
+      }
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
     }
@@ -143,6 +162,7 @@ describe('config legacy: las claves removidas se ignoran al cargar', () => {
   test('los combos ya no son azúcar de la línea de comandos', () => {
     const result = applyConfigArgs(DEFAULT_CONFIG, ['combo=ia'])
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.errors[0]).toContain('clave desconocida: combo')
+    if (!result.ok)
+      expect(result.errors[0]).toContain('clave desconocida: combo')
   })
 })

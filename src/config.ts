@@ -47,6 +47,16 @@ const ALLOWED: Record<keyof PairConfig, readonly string[]> = {
 
 const CONFIG_KEYS = Object.keys(ALLOWED) as (keyof PairConfig)[]
 
+/**
+ * Keys an older version wrote and this one removed. They are the only unknown
+ * keys tolerated on load: an old config.json keeps loading with them dropped.
+ */
+const REMOVED_KEYS: ReadonlySet<string> = new Set(['implementador', 'combo'])
+
+function unknownKeyError(key: string): string {
+  return `clave desconocida: ${key} (válidas: ${CONFIG_KEYS.join(', ')})`
+}
+
 export function configPath(root: string): string {
   return path.join(root, PAIR_DIR, CONFIG_FILE)
 }
@@ -105,8 +115,10 @@ export type LoadResult =
  * to DEFAULT_CONFIG. A present-but-invalid file is an error so the human fixes
  * it instead of Pair silently running on guesses.
  *
- * Unknown keys are ignored on purpose: a config written by an older version
- * still carries keys this version removed (`implementador`, `combo`) and has to
+ * Unknown keys are rejected too (`clave desconocida: <clave>`): a mistyped
+ * valid key (`sesio`) would otherwise load its default and drift without a
+ * word. The one exception is the keys this version removed (`implementador`,
+ * `combo`): a config written by an older version still carries them and has to
  * keep loading, with whatever it omits taking the current defaults.
  */
 export function loadConfig(root: string): LoadResult {
@@ -129,6 +141,12 @@ export function loadConfig(root: string): LoadResult {
   const record = raw as Record<string, unknown>
   const errors: string[] = []
   const config = { ...DEFAULT_CONFIG }
+  for (const key of Object.keys(record)) {
+    const known = (CONFIG_KEYS as readonly string[]).includes(key)
+    if (!known && !REMOVED_KEYS.has(key)) {
+      errors.push(unknownKeyError(key))
+    }
+  }
   for (const key of CONFIG_KEYS) {
     const value = record[key]
     if (value === undefined) continue
@@ -170,9 +188,7 @@ export function applyConfigArgs(base: PairConfig, args: string[]): LoadResult {
     const value = arg.slice(eq + 1)
     const key = rawKey as keyof PairConfig
     if (!CONFIG_KEYS.includes(key)) {
-      errors.push(
-        `clave desconocida: ${key} (válidas: ${CONFIG_KEYS.join(', ')})`,
-      )
+      errors.push(unknownKeyError(key))
       continue
     }
     if (!ALLOWED[key].includes(value)) {
