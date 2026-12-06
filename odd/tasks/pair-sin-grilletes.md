@@ -77,7 +77,55 @@ README.md / workflow.md and must be removed when those files are rewritten).
 
 ## Log
 
+### Follow-ups guardados (post-review, a pedido del usuario: para más adelante)
+
+Approved review lineage review-dff20d7bfcf0edf4 left 8 advisory findings,
+all informational and non-blocking. Do not re-run the review for these; they
+are separate later work.
+
+- **R2-001** (readability, src/commands/quality.ts:152): the non-close branch
+  recomputes the remaining-leaf count inline (`pendingLeaves(milestone).length
+  - 1`), duplicating the arithmetic bound to `closesMilestone` two sites must
+  keep in sync.
+- **R2-002** (readability, src/commands/quality.ts:136): the two back-to-back
+  `closeGitNotes` calls (por_tarea, then por_hito) read as "always two
+  commits"; add a comment saying config gating decides which fires.
+- **R2-003** (readability, src/commands/milestone.ts:163): the no-pending
+  branch of `/pair:task` asserts "la última hoja lo cerró con /pair:done", a
+  cause the command does not verify; stale session state names the wrong
+  cause. Baseline stated an action, not a cause.
+- **R3-001** (reliability, WARNING, src/commands/quality.ts:134-141): the auto
+  milestone-close runs a second `closeGitNotes` (por_hito) after the leaf's
+  (por_tarea) even under default config; its outcome there is unproved. With
+  `modo_commit=manual` it re-prompts for a commit right after the user
+  declined the leaf commit.
+- **R3-002** (reliability, WARNING, src/commands/quality.test.ts:165-189): the
+  auto-close path is only tested with `frecuencia_commit=por_hito` +
+  `modo_commit=manual`; the default-config double-close path has no
+  externally observable assertion.
+- **R3-003** (reliability, WARNING, src/config.ts:107-110): `loadConfig`
+  silently ignores ALL unknown keys, broader than the requested backcompat;
+  a mistyped valid key (e.g. `sesio`) now loads with its default where the
+  baseline rejected with "clave desconocida", contradicting the retained
+  "no silent guesses" comment. Candidate fix: ignore only the removed keys
+  (implementador, combo) and keep rejecting unknown ones.
+- **R3-004** (reliability, src/commands/quality.ts:120-128): `closesMilestone`
+  is computed from the in-memory doc captured before the leaf was marked done
+  in the WBS file; pin that stale-doc assumption with a comment.
+- Recommended order if tackled: R3-003 and R3-002 first (substance), then
+  R3-001/R2-002 together (same call site), then R2-001/R2-003/R3-004
+  (comments and small refactors).
+
 - **L1** (user, verbatim): `hice unos comentarios en el README y el workflow.md ya que son sugerencias`
 - **L2** (user decisions on ask): fuse `milestone-close` into `/pair:done`;
   redesign delegation/change from scratch per S9; delete the combos; approve
   M1–M5. Pinned contract: `/pair:wbs add <título>`.
+- **L3** (verification): T1 150/150 + typecheck green; T2 spot check `rg` clean;
+  T3 spot checks `rg`/`oxfmt` clean; final `pnpm test` 150/150, `pnpm typecheck`
+  exit 0, `pnpm lint` exit 0 (via file redirect; the terminal wrapper fails to
+  parse oxlint output and reports a spurious exit 1).
+- **L4** (native review): RDD ordinary review over the branch slice
+  6947746..77a6d8d with escalate item 3 (contract removal), lineage
+  review-dff20d7bfcf0edf4, lenses risk/reliability/readability: **approved**,
+  authority burned. 8 advisory findings, all informational and non-blocking,
+  recorded as optional follow-ups: R2-001..R2-003, R3-001..R3-004.
