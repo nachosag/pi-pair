@@ -127,3 +127,30 @@ message states an action, not a cause`; T3 `fix(pair): scope design blocks per
 milestone and unify renderers and Diseño scan`; spec `docs(pair): add
 review-followups spec with verification log`; drift `chore(pair): format
 pre-existing drift in untouched files`.
+- **L5** (native review, 2026-12-06): RDD assess over `f7e1c7c..HEAD` (escalate item 3,
+  lenses risk/reliability/readability): **APPROVED**, lineage `review-97a35fff43057189`,
+  authority burned. 2 new advisory findings, informational and deferred (see
+  "Follow-ups de la nueva review"). Docs checked: no doc promises an empty `Check:`;
+  "el `Check:` pendiente" remains true with the `(falta)` placeholder.
+
+## Follow-ups de la nueva review
+
+Approved review lineage `review-97a35fff43057189` left 2 advisory findings, both
+informational and non-blocking. Saved as separate later work; do not re-run review
+for these.
+
+- **R3-001** (reliability WARNING, src/commands/quality.ts:55-58): the gating helper's
+  exception branch (commits off with push frequency `por_hito`, where the second close
+  cycle must still run so the milestone push is not lost) has no externally observable
+  assertion. The two new close tests in quality-close.test.ts cover only gated-off
+  combos; the surviving close test that expects the `por_hito` commit prompt covers
+  the first branch (commit frequency `por_hito`). A future edit that wrongly skips the
+  second cycle for the commits-off exception would leave the milestone push silently
+  dropped while the whole suite stays green.
+- **R3-002** (reliability SUGGESTION, src/wbs-add.ts:57-63): the hot-edit path now
+  writes the unified renderer's placeholder (`Check: (falta)`) instead of a bare empty
+  `Check:` into the milestone file — an externally observable file-content change with
+  no asserting test in this candidate: wbs-design-render.test.ts pins the renderer's
+  output and the parse-back round-trip, but no test asserts what `withPendingDesignBlock`
+  actually lands in the file. Existing suites pass, so no harm is shown; the integration
+  is only unasserted here.
