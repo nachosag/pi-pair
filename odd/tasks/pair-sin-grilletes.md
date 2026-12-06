@@ -66,12 +66,12 @@ README.md / workflow.md and must be removed when those files are rewritten).
 - **T1** — S3 S4 S5 S6 S9 — src core: remove navigator/implementador/combos
   and the three commands; `/pair:done` auto-closes the milestone;
   `/pair:wbs add <título>`; neutral review; new defaults + backcompat +
-  tests. Route: `gentle-ai-worker`. Commit: —
+  tests. Route: `gentle-ai-worker`. Commit: af2584f
 - **T2** — S3 S7 S9 — skills: natural-language delegation and change phrases
   in the router and phase skills; drop every reference to the removed
-  commands. Route: `gentle-ai-worker`. Commit: —
+  commands. Route: `gentle-ai-worker`. Commit: 4ec9a19
 - **T3** — S1 S2 S4 S5 S6 S7 S8 — docs: rewrite README.md and workflow.md,
-  remove the user's blockquote comments. Route: `gentle-ai-worker`. Commit: —
+  remove the user's blockquote comments. Route: `gentle-ai-worker`. Commit: fc0c2ad
 - **T4** — all — orchestrator spot checks (`pnpm test`, `pnpm typecheck`,
   `pnpm lint`) and close. Route: parent.
 
