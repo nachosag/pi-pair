@@ -27,18 +27,14 @@ function seedWbs(root: string): void {
     [
       '## Hito 1 — Fundaciones',
       '',
-      '- [ ] t01 — Elegir stack · la decisión queda escrita',
-      '- [ ] t02 — Scaffold del repo · `bun test` corre verde',
+      '- [ ] t01 — Elegir stack',
+      '- [ ] t02 — Scaffold del repo',
     ].join('\n'),
     'utf8',
   )
   fs.writeFileSync(
     path.join(root, '.pair', 'wbs', 'hito-02.md'),
-    [
-      '## Hito 2 — API',
-      '',
-      '- [ ] t01 — Endpoint de usuarios · GET /usuarios responde 200',
-    ].join('\n'),
+    ['## Hito 2 — API', '', '- [ ] t01 — Endpoint de usuarios'].join('\n'),
     'utf8',
   )
 }

@@ -4,13 +4,14 @@ import {
   addLeaf,
   currentMilestone,
   findLeafById,
+  leafCheck,
+  leafHasCheck,
   markLeafDone,
   milestoneContext,
   milestoneIsDone,
   nextLeafId,
   parseWbs,
   pendingLeaves,
-  stripDesignSection,
 } from './wbs.ts'
 
 const SAMPLE = `# WBS — Demo
@@ -19,17 +20,36 @@ const SAMPLE = `# WBS — Demo
 
 **Por qué este hito primero.** Hay un riesgo que ordena el trabajo.
 
-- [ ] t01 — Set up repo · \`bun test\` verde
-- [x] t02 — Add CI · el workflow corre en el primer push
+- [ ] t01 — Set up repo
+- [x] t02 — Add CI
 
 ### Sub-hito — API
 
-- [ ] t03 — Endpoint list · GET /api devuelve 200
+- [ ] t03 — Endpoint list
+
+## Diseño
+
+### t01 — Set up repo
+
+Check: \`bun test\` verde
+
+### t02 — Add CI
+
+Check: el workflow corre en el primer push
+
+### t03 — Endpoint list
+
+Check: GET /api devuelve 200
 
 ## Hito 2 — UI
 
-- [ ] t04 — Login screen · el formulario guarda y recarga con la sesión
-- [ ] hoja sin ID · con check
+- [ ] t04 — Login screen
+
+## Diseño
+
+### t04 — Login screen
+
+Check: el formulario guarda y recarga con la sesión
 `
 
 describe('parseWbs', () => {
@@ -40,7 +60,7 @@ describe('parseWbs', () => {
     const leaves = doc.milestones[0]?.leaves ?? []
     expect(leaves.map((l) => l.id)).toEqual(['t01', 't02', 't03'])
     expect(leaves.map((l) => l.done)).toEqual([false, true, false])
-    expect(doc.idlessLeaves).toBe(1)
+    expect(doc.idlessLeaves).toBe(0)
   })
 
   test('keeps sub-hito leaves inside their milestone', () => {
@@ -48,32 +68,58 @@ describe('parseWbs', () => {
     expect(doc.milestones[0]?.leaves[2]?.title).toBe('Endpoint list')
   })
 
-  test('splits the leaf into title and check on the middot', () => {
+  test('a leaf is one line: title only, never a check', () => {
     const doc = parseWbs(SAMPLE)
     const leaf = doc.milestones[0]?.leaves[0]
     expect(leaf?.title).toBe('Set up repo')
-    expect(leaf?.check).toBe('`bun test` verde')
+    expect(leaf?.check).toBeNull()
+    expect(leaf?.legacyFormat).toBe(false)
   })
 
-  test('a leaf without a check keeps check null', () => {
-    const doc = parseWbs('## Hito 1 — X\n\n- [ ] t01 — Solo título\n')
+  test('a legacy "título · check" leaf still parses, flagged as legacy', () => {
+    const doc = parseWbs(
+      '## Hito 1 — X\n\n- [ ] t01 — Set up repo · `bun test` verde\n',
+    )
     const leaf = doc.milestones[0]?.leaves[0]
-    expect(leaf?.title).toBe('Solo título')
-    expect(leaf?.check).toBeNull()
+    expect(leaf?.title).toBe('Set up repo')
+    expect(leaf?.check).toBe('`bun test` verde')
+    expect(leaf?.legacyFormat).toBe(true)
   })
 
   test('flags indented detail under a leaf as legacy', () => {
     const doc = parseWbs(
-      '## Hito 1 — X\n\n- [ ] t01 — A · check\n  Detalle viejo\n  más detalle\n- [ ] t02 — B · check\n',
+      '## Hito 1 — X\n\n- [ ] t01 — A\n  Detalle viejo\n  más detalle\n- [ ] t02 — B\n',
     )
     expect(doc.milestones[0]?.leaves[0]?.hasDetail).toBe(true)
     expect(doc.milestones[0]?.leaves[1]?.hasDetail).toBe(false)
   })
 
+  test('counts leaves without an ID', () => {
+    const doc = parseWbs('## Hito 1 — X\n\n- [ ] hoja sin ID\n')
+    expect(doc.idlessLeaves).toBe(1)
+  })
+
+  test('a design checklist is not an execution leaf', () => {
+    const doc = parseWbs(
+      [
+        '## Hito 1 — X',
+        '',
+        '- [ ] t01 — A',
+        '',
+        '## Diseño',
+        '',
+        '### t01 — A',
+        '',
+        '- [ ] fake — inyectada',
+      ].join('\n'),
+    )
+    expect(doc.milestones[0]?.leaves.map((l) => l.id)).toEqual(['t01'])
+  })
+
   test('milestoneIsDone and pendingLeaves', () => {
     const doc = parseWbs(SAMPLE)
     expect(milestoneIsDone(doc.milestones[0]!)).toBe(false)
-    const allDone = parseWbs('## Hito 1 — X\n\n- [x] t01 — a · check\n')
+    const allDone = parseWbs('## Hito 1 — X\n\n- [x] t01 — a\n')
     expect(milestoneIsDone(allDone.milestones[0]!)).toBe(true)
     expect(pendingLeaves(doc.milestones[0]!).map((l) => l.id)).toEqual([
       't01',
@@ -86,6 +132,13 @@ describe('parseWbs', () => {
     expect(findLeafById(doc, 't04')?.milestone.title).toBe('UI')
     expect(findLeafById(doc, 't99')).toBeNull()
   })
+
+  test('the design API is reachable from the envelope module', () => {
+    // /pair:design, /pair:start and /pair:task import everything from './wbs.ts'.
+    const doc = parseWbs(SAMPLE)
+    expect(leafCheck(doc, 't01')).toBe('`bun test` verde')
+    expect(leafHasCheck(doc, 't01')).toBe(true)
+  })
 })
 
 describe('markLeafDone', () => {
@@ -93,13 +146,11 @@ describe('markLeafDone', () => {
     const result = markLeafDone(SAMPLE, 't01')
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.text).toContain(
-        '- [x] t01 — Set up repo · `bun test` verde',
-      )
+      expect(result.text).toContain('- [x] t01 — Set up repo')
       expect(result.text).toContain('## Hito 2 — UI')
-      expect(result.text).toContain(
-        '- [ ] t03 — Endpoint list · GET /api devuelve 200',
-      )
+      expect(result.text).toContain('- [ ] t03 — Endpoint list')
+      expect(result.text).toContain('### t01 — Set up repo')
+      expect(result.text).toContain('Check: `bun test` verde')
     }
   })
 
@@ -140,11 +191,15 @@ describe('milestoneContext', () => {
       '',
       '**Por qué este hito primero.** Riesgo de distribución.',
       '',
-      '- [ ] t01 — A · check',
+      '- [ ] t01 — A',
       '  detalle viejo que se migra',
-      '- [x] t02 — B · check',
+      '- [x] t02 — B',
       '',
       '## Diseño',
+      '',
+      '### t01 — A',
+      '',
+      'Check: el check de A',
       '',
       'Contratos cerrados.',
     ].join('\n')
@@ -153,6 +208,7 @@ describe('milestoneContext', () => {
     expect(context).not.toContain('t01')
     expect(context).not.toContain('detalle viejo')
     expect(context).not.toContain('Contratos cerrados.')
+    expect(context).not.toContain('Check:')
     expect(context).not.toContain('## Hito 1')
   })
 })
@@ -162,48 +218,16 @@ describe('currentMilestone and nextLeafId', () => {
     const doc = parseWbs(SAMPLE)
     expect(currentMilestone(doc)?.title).toBe('Foundation')
     const done = parseWbs(
-      '## Hito 1 — X\n\n- [x] t01 — a · c\n\n## Hito 2 — Y\n\n- [ ] t02 — b · c\n',
+      '## Hito 1 — X\n\n- [x] t01 — a\n\n## Hito 2 — Y\n\n- [ ] t02 — b\n',
     )
     expect(currentMilestone(done)?.title).toBe('Y')
-    expect(
-      currentMilestone(parseWbs('## Hito 1 — X\n\n- [x] t01 — a · c\n')),
-    ).toBeNull()
+    expect(currentMilestone(parseWbs('## Hito 1 — X\n\n- [x] t01 — a\n'))).toBe(
+      null,
+    )
   })
 
   test('nextLeafId is zero-padded and above the max', () => {
     expect(nextLeafId(SAMPLE)).toBe('t05')
     expect(nextLeafId('no leaves here')).toBe('t01')
-  })
-})
-
-describe('stripDesignSection', () => {
-  test('removes the ## Diseño section and keeps the rest', () => {
-    const text = [
-      '## Hito 1 — X',
-      '',
-      '- [ ] t01 — a',
-      '',
-      '## Diseño',
-      '',
-      'Contratos cerrados.',
-      '',
-      '- [ ] fake — inyectada',
-      '',
-      '## Hito 2 — Y',
-      '',
-      '- [ ] t02 — b',
-      '',
-      '## Diseño',
-      '',
-      'Otra nota al final.',
-    ].join('\n')
-    const stripped = stripDesignSection(text)
-    expect(stripped).not.toContain('## Diseño')
-    expect(stripped).not.toContain('Contratos cerrados.')
-    expect(stripped).not.toContain('fake — inyectada')
-    expect(stripped).not.toContain('Otra nota al final.')
-    expect(stripped).toContain('- [ ] t01 — a')
-    expect(stripped).toContain('## Hito 2 — Y')
-    expect(stripped).toContain('- [ ] t02 — b')
   })
 })

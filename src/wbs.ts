@@ -3,18 +3,37 @@
  *
  * Pair imposes no rigid template for WBS _content_ (workflow.md: "no existen
  * plantillas rígidas"), but the harness must read state: milestones are level-2
- * headings starting with "Hito", sub-milestones are deeper headings, and atomic
- * leaves are checklist items with an id (`- [ ] t01 — Title`). Everything else
- * is free-form text and preserved verbatim.
+ * headings starting with "Hito", deeper headings are sub-milestones, and atomic
+ * leaves are one-line checklist items (`- [ ] tNN — título`). The check is not
+ * on the leaf: it lives in the leaf's design block under `## Diseño` (see
+ * ./wbs-design.ts), with the free technical detail. Everything else is
+ * preserved verbatim.
+ *
+ * Parsing stays lenient with the previous `título · check` format and with
+ * legacy indented detail so existing `.pair/wbs/` files keep reading; both are
+ * flagged here and warned by the format gate, never rejected.
  */
+
+import type { WbsDesignBlock } from './wbs-design.ts'
+
+import {
+  DESIGN_HEADING,
+  LEAF_ID,
+  SECTION_HEADING,
+  normalizeLeafId,
+  readDesign,
+  stripDesignSection,
+} from './wbs-design.ts'
 
 export interface WbsLeaf {
   id: string | null
   title: string
-  /** One line answering done / not done. Null is an error, not a style choice. */
+  /** Legacy `título · check` value; only kept so old files still read. */
   check: string | null
+  /** True when the line still uses the legacy ` · ` separator. */
+  legacyFormat: boolean
   done: boolean
-  /** Legacy free detail indented under the leaf; no longer read, only warned. */
+  /** Legacy detail indented under the leaf; no longer read, only warned. */
   hasDetail: boolean
   lineIndex: number
 }
@@ -25,6 +44,9 @@ export interface WbsMilestone {
   startLine: number
   endLine: number // exclusive
   leaves: WbsLeaf[]
+  designBlocks: WbsDesignBlock[]
+  /** Text under `## Diseño` outside every block: warned, never loaded. */
+  looseDesignText: string
 }
 
 export interface WbsDoc {
@@ -33,10 +55,12 @@ export interface WbsDoc {
 }
 
 const MILESTONE_HEADING = /^##\s+Hito\b(.*)$/u
-const DESIGN_HEADING = /^##\s+Diseño\b/u
 const LEAF_ITEM = /^(\s*)-\s*\[([ xX])\]\s*(.*)$/u
 const INDENTED = /^\s{2,}\S/u
-/** Title/check separator. The title may not contain it, so the first one splits. */
+/**
+ * Legacy title/check separator. The title may not contain it, so the first one
+ * splits.
+ */
 const LEAF_SEAM = /\s*·\s*/u
 
 function parseLeaf(
@@ -45,21 +69,20 @@ function parseLeaf(
   done: boolean,
   hasDetail: boolean,
 ): WbsLeaf {
-  const idMatch = rest.match(/^t(\d+)\b\s*(?:[—–-]\s*)?(.*)$/u)
-  const id = idMatch ? `t${String(Number(idMatch[1])).padStart(2, '0')}` : null
+  const idMatch = rest.match(LEAF_ID)
+  const id = idMatch ? normalizeLeafId(idMatch[1] ?? '') : null
   const body = idMatch ? (idMatch[2] ?? '') : rest
   const seam = LEAF_SEAM.exec(body)
+  const base = { id, done, hasDetail, lineIndex }
   if (!seam) {
-    return { id, title: body.trim(), check: null, done, hasDetail, lineIndex }
+    return { ...base, title: body.trim(), check: null, legacyFormat: false }
   }
   const check = body.slice(seam.index + seam[0].length).trim()
   return {
-    id,
+    ...base,
     title: body.slice(0, seam.index).trim(),
     check: check === '' ? null : check,
-    done,
-    hasDetail,
-    lineIndex,
+    legacyFormat: true,
   }
 }
 
@@ -68,10 +91,9 @@ export function parseWbs(text: string): WbsDoc {
   const milestones: WbsMilestone[] = []
   let idlessLeaves = 0
   let current: WbsMilestone | null = null
-  // The milestone design note (## Diseño) lives inside the milestone file but
-  // is free text: checklist syntax inside it is NOT WBS state.
+  // The `## Diseño` note lives inside the milestone file but is free text:
+  // checklist syntax inside it is NOT WBS state, only design blocks are read.
   let inDesign = false
-
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? ''
     if (DESIGN_HEADING.test(line)) {
@@ -79,8 +101,8 @@ export function parseWbs(text: string): WbsDoc {
       continue
     }
     if (inDesign) {
-      if (/^##\s+/u.test(line)) inDesign = false
-      else continue
+      if (!SECTION_HEADING.test(line)) continue
+      inDesign = false
     }
     const heading = line.match(MILESTONE_HEADING)
     if (heading) {
@@ -93,62 +115,33 @@ export function parseWbs(text: string): WbsDoc {
         startLine: i,
         endLine: lines.length,
         leaves: [],
+        designBlocks: [],
+        looseDesignText: '',
       }
       milestones.push(current)
       continue
     }
     const leaf = line.match(LEAF_ITEM)
     if (leaf && current) {
-      let hasDetail = false
-      for (let j = i + 1; j < lines.length; j++) {
-        if (!INDENTED.test(lines[j] ?? '')) break
-        hasDetail = true
-      }
       const parsed = parseLeaf(
         (leaf[3] ?? '').trim(),
         i,
         (leaf[2] ?? ' ') !== ' ',
-        hasDetail,
+        INDENTED.test(lines[i + 1] ?? ''),
       )
       if (parsed.id === null) idlessLeaves++
       current.leaves.push(parsed)
     }
     // Sub-milestone headings and free text are preserved in the raw lines;
-    // only execution state (leaves) is structured.
+    // only execution state (leaves and design blocks) is structured.
+  }
+  for (const milestone of milestones) {
+    const design = readDesign(lines, milestone.startLine, milestone.endLine)
+    if (!design) continue
+    milestone.designBlocks = design.blocks
+    milestone.looseDesignText = design.looseDesignText
   }
   return { milestones, idlessLeaves }
-}
-
-/**
- * Milestone text without the `## Diseño` section (the note is passed
- * separately, so including it in the slice would duplicate it).
- */
-export function stripDesignSection(text: string): string {
-  const kept: string[] = []
-  let inDesign = false
-  for (const line of text.split('\n')) {
-    if (DESIGN_HEADING.test(line)) {
-      inDesign = true
-      continue
-    }
-    if (inDesign) {
-      if (/^##\s+/u.test(line)) inDesign = false
-      else continue
-    }
-    kept.push(line)
-  }
-  return kept
-    .join('\n')
-    .replace(/\n{3,}$/u, '\n')
-    .trim()
-}
-
-export function milestoneIsDone(m: WbsMilestone): boolean {
-  return m.leaves.length > 0 && m.leaves.every((l) => l.done)
-}
-
-export function pendingLeaves(m: WbsMilestone): WbsLeaf[] {
-  return m.leaves.filter((l) => !l.done)
 }
 
 /**
@@ -177,6 +170,14 @@ export function milestoneContext(text: string): string {
     .trim()
 }
 
+export function milestoneIsDone(m: WbsMilestone): boolean {
+  return m.leaves.length > 0 && m.leaves.every((l) => l.done)
+}
+
+export function pendingLeaves(m: WbsMilestone): WbsLeaf[] {
+  return m.leaves.filter((l) => !l.done)
+}
+
 export function nextLeafId(text: string): string {
   let max = 0
   for (const line of text.split('\n')) {
@@ -185,7 +186,7 @@ export function nextLeafId(text: string): string {
     const id = ((match[3] ?? '').trim().match(/^t(\d+)\b/u) ?? [])[1]
     if (id !== undefined) max = Math.max(max, Number(id))
   }
-  return `t${String(max + 1).padStart(2, '0')}`
+  return normalizeLeafId(String(max + 1))
 }
 
 /** Flip a leaf's checkbox from pending to completed. */
@@ -198,9 +199,12 @@ export function markLeafDone(
     const line = lines[i] ?? ''
     const leaf = line.match(LEAF_ITEM)
     if (!leaf) continue
-    const rest = (leaf[3] ?? '').trim()
-    const wasDone = (leaf[2] ?? ' ') !== ' '
-    const parsed = parseLeaf(rest, i, wasDone, false)
+    const parsed = parseLeaf(
+      (leaf[3] ?? '').trim(),
+      i,
+      (leaf[2] ?? ' ') !== ' ',
+      false,
+    )
     if (parsed.id !== id) continue
     if (parsed.done)
       return { ok: false, error: `La hoja ${id} ya estaba completada.` }
@@ -232,8 +236,7 @@ export function addLeaf(
   if (LEAF_SEAM.test(cleanTitle)) {
     return {
       ok: false,
-      error:
-        'El título no puede contener el separador " · ": separa el título del check.',
+      error: 'El título no puede contener el separador " · ".',
     }
   }
   if (cleanCheck === '') {
@@ -244,11 +247,11 @@ export function addLeaf(
     }
   }
   const id = nextLeafId(text)
+  const insertAt = Math.max(
+    milestone.startLine + 1,
+    ...milestone.leaves.map((l) => l.lineIndex + 1),
+  )
   const lines = text.split('\n')
-  let insertAt = milestone.startLine + 1
-  for (const leaf of milestone.leaves) {
-    insertAt = Math.max(insertAt, leaf.lineIndex + 1)
-  }
   lines.splice(insertAt, 0, `- [ ] ${id} — ${cleanTitle} · ${cleanCheck}`)
   return { ok: true, text: lines.join('\n'), id }
 }
@@ -268,3 +271,14 @@ export function findLeafById(
   }
   return null
 }
+
+// The design API lives in ./wbs-design.ts; re-exported so callers keep a single
+// envelope import (`from './wbs.ts'`), as /pair:design, /pair:start and
+// /pair:task already do.
+export {
+  designBlockOf,
+  leafCheck,
+  leafHasCheck,
+  stripDesignSection,
+} from './wbs-design.ts'
+export type { WbsDesignBlock }

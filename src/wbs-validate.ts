@@ -3,9 +3,11 @@
  *
  * It is a pass over the parsed document, not part of parsing: the envelope is
  * read leniently (free text is preserved verbatim) and only this gate decides
- * that a leaf without a check is not a leaf. That is the whole mechanical
- * contract of format C; every other atomicity rule is a consequence of a check
- * that fits in one line.
+ * that a milestone file is structurally sound. It checks structure only —unique
+ * leaf IDs, titles that say what to do, no legacy `título · check` line, no
+ * legacy indented detail, `## Diseño` made only of `### tNN` blocks, every
+ * block backed by a leaf—. The check of each leaf is NOT validated here: the
+ * atomicity gate lives in `/pair:design save` (Fase 3), not in the WBS save.
  */
 
 import type { WbsDoc } from './wbs.ts'
@@ -30,8 +32,11 @@ export function validateWbs(doc: WbsDoc): WbsIssue[] {
         message: `El hito "${m.title}" no tiene tareas atómicas (hojas). Un hito solo se cierra cuando todas sus hojas están completas, así que necesita al menos una: la WBS es incremental, así que creá el archivo del hito recién cuando lo desgloses.`,
       })
     }
+    const seen = new Set<string>()
+    const leafIds = new Set<string>()
     for (const leaf of m.leaves) {
       const where = `en el hito "${m.title}" (línea ${leaf.lineIndex + 1})`
+      if (leaf.id !== null) leafIds.add(leaf.id)
       if (leaf.title.trim() === '') {
         issues.push({
           kind: 'error',
@@ -43,19 +48,39 @@ export function validateWbs(doc: WbsDoc): WbsIssue[] {
           kind: 'warning',
           message: `Hoja sin ID ${where}; se auto-asigna al agregar una tarea.`,
         })
-      }
-      if (leaf.check === null) {
+      } else if (seen.has(leaf.id)) {
         issues.push({
           kind: 'error',
-          message: `Hoja ${leaf.id ?? 'sin ID'} sin check ${where}: la hoja es 'título · check', y el check es la única línea que responde hecho / no hecho.`,
+          message: `Hoja con ID repetido ${where}: ${leaf.id} ya aparece en este hito, y los IDs de hoja son únicos.`,
+        })
+      } else {
+        seen.add(leaf.id)
+      }
+      if (leaf.legacyFormat) {
+        issues.push({
+          kind: 'warning',
+          message: `Hoja ${leaf.id ?? 'sin ID'} con formato viejo 'título · check' ${where}: la hoja es una línea '- [ ] tNN — título' y el check vive en su bloque '### tNN' de '## Diseño'.`,
         })
       }
       if (leaf.hasDetail) {
         issues.push({
           kind: 'warning',
-          message: `Hoja ${leaf.id ?? 'sin ID'} con detalle debajo ${where}: la hoja es una línea y el detalle técnico largo vive en la sección '## Diseño' del hito.`,
+          message: `Hoja ${leaf.id ?? 'sin ID'} con detalle debajo ${where}: la hoja es una línea y el detalle técnico largo vive en su bloque '### tNN' de '## Diseño'.`,
         })
       }
+    }
+    for (const block of m.designBlocks) {
+      if (leafIds.has(block.id)) continue
+      issues.push({
+        kind: 'error',
+        message: `El bloque '### ${block.id} — ${block.title}' (línea ${block.lineIndex + 1}) del hito "${m.title}" no corresponde a ninguna hoja: '## Diseño' solo contiene bloques de las hojas del hito.`,
+      })
+    }
+    if (m.looseDesignText !== '') {
+      issues.push({
+        kind: 'warning',
+        message: `Texto suelto bajo '## Diseño' fuera de un bloque '### tNN' en el hito "${m.title}": no se carga al arrancar la sesión. Movelo a la prosa del encabezado del hito o a un bloque '### tNN'.`,
+      })
     }
   }
   return issues
