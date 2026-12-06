@@ -12,7 +12,7 @@ import {
   type Fail,
   designNoteUpdate,
 } from './store-design.ts'
-import { DESIGN_HEADING, SECTION_HEADING } from './wbs-design.ts'
+import { designSectionIn } from './wbs-design.ts'
 import { type WbsIssue, validateWbs } from './wbs-validate.ts'
 import {
   type WbsDoc,
@@ -187,13 +187,10 @@ export function addLeafToMilestone(
   return { ok: true, id: result.id }
 }
 
-/** `## Diseño` bounds inside the file: its heading line and the line after it. */
+/** `## Diseño` bounds inside the file, read by the one section scan. */
 function designRange(lines: string[]): [number, number] {
-  const at = lines.findIndex((l) => DESIGN_HEADING.test(l))
-  if (at === -1) return [-1, -1]
-  let end = at + 1
-  while (end < lines.length && !SECTION_HEADING.test(lines.at(end) ?? '')) end++
-  return [at, end]
+  const section = designSectionIn(lines)
+  return section === null ? [-1, -1] : [section.headingLine, section.endLine]
 }
 
 /**

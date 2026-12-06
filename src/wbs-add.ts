@@ -1,19 +1,21 @@
 /**
  * Hot edits to a milestone file: `/pair:wbs add "Título"` adds the one-line
  * leaf (`- [ ] tNN — título`) and opens its `### tNN — título` design block
- * under `## Diseño` with an empty `Check:`.
+ * under `## Diseño` with no check: the `Check: (falta)` placeholder.
  *
- * The empty `Check:` is deliberate. It is pending work, not a check: the design
- * gate (./store-design.ts) rejects a note that leaves it empty and this leaf
- * cannot be worked or closed until a real one-line check is written with
- * `/pair:design save` — exactly what workflow.md asks of a leaf added in
- * Fase 2.
+ * The placeholder is deliberate. It is pending work, not a check: the design
+ * gate (./store-design.ts) rejects it and this leaf cannot be worked or closed
+ * until a real one-line check is written with `/pair:design save` — exactly
+ * what workflow.md asks of a leaf added in Fase 2.
  *
- * It reads the section headings from ./wbs-design.ts and nothing else, so the
- * envelope (./wbs.ts) can depend on it without an import cycle.
+ * It reads the design section scan and the block renderer from ./wbs-design.ts
+ * and nothing else, so the envelope (./wbs.ts) can depend on it without an
+ * import cycle.
  */
 
-import { DESIGN_HEADING, SECTION_HEADING } from './wbs-design.ts'
+import type { DesignSection } from './wbs-design.ts'
+
+import { designSectionIn, renderDesignBlock } from './wbs-design.ts'
 
 /** A milestone's own line range in its file, end exclusive. */
 export interface DesignRange {
@@ -21,21 +23,12 @@ export interface DesignRange {
   endLine: number
 }
 
-function designHeadingAt(lines: string[], range: DesignRange): number {
-  const end = Math.min(range.endLine, lines.length)
-  for (let i = range.startLine; i < end; i++) {
-    if (DESIGN_HEADING.test(lines[i] ?? '')) return i
-  }
-  return -1
-}
-
-/** The file lines with the milestone's last blank line before `at` trimmed. */
-function sectionInsertAt(lines: string[], at: number): number {
-  let end = at + 1
-  while (end < lines.length && !SECTION_HEADING.test(lines[end] ?? '')) end++
-  // Before the section's trailing blank lines, so spacing stays regular.
-  while (end > at + 1 && (lines[end - 1] ?? '').trim() === '') end--
-  return end
+/** Insert position inside the section: before its trailing blank lines. */
+function sectionInsertAt(lines: string[], section: DesignSection): number {
+  let at = section.endLine
+  while (at > section.headingLine + 1 && (lines[at - 1] ?? '').trim() === '')
+    at--
+  return at
 }
 
 /** The file lines with the milestone's last content line. */
@@ -49,9 +42,9 @@ function lastContentLine(lines: string[], range: DesignRange): number {
 }
 
 /**
- * The file lines with `### id — title` (empty `Check:`) appended to the
- * milestone's `## Diseño` section, creating the section when it does not exist
- * yet.
+ * The file lines with `### id — title` (no check yet: the `Check: (falta)`
+ * placeholder) appended to the milestone's `## Diseño` section, creating the
+ * section when it does not exist yet.
  */
 export function withPendingDesignBlock(
   lines: string[],
@@ -59,10 +52,22 @@ export function withPendingDesignBlock(
   id: string,
   title: string,
 ): string[] {
-  const block = [`### ${id} — ${title}`, '', 'Check:']
+  // The pending block is a rendered block with no check: the placeholder says so
+  // and the design gate keeps the leaf closed until a real Check: is saved.
+  const block = renderDesignBlock({
+    id,
+    title,
+    check: null,
+    detail: '',
+    lineIndex: 0,
+  }).split('\n')
   const out = [...lines]
-  const at = designHeadingAt(out, range)
-  if (at === -1) {
+  const section = designSectionIn(
+    out,
+    range.startLine,
+    Math.min(range.endLine, out.length),
+  )
+  if (section === null) {
     out.splice(
       lastContentLine(out, range) + 1,
       0,
@@ -73,6 +78,6 @@ export function withPendingDesignBlock(
     )
     return out
   }
-  out.splice(sectionInsertAt(out, at), 0, '', ...block)
+  out.splice(sectionInsertAt(out, section), 0, '', ...block)
   return out
 }

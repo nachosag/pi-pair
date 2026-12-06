@@ -15,6 +15,7 @@ import {
   findMilestoneFile,
   saveDesignNote,
 } from '../store.ts'
+import { renderDesignBlock } from '../wbs-design.ts'
 import {
   type WbsDesignBlock,
   type WbsLeaf,
@@ -29,6 +30,10 @@ import { requireConfig } from './setup.ts'
 /**
  * Leaf in curso: the one /pair:task picked in this session, else the first leaf
  * still pending (`por_tarea` designs one leaf at a time).
+ *
+ * An id-less leaf is never in curso: with no `currentLeafId` it used to match
+ * `l.id === null` and hydration carried id `null`. Only leaves with an id are
+ * designed, worked or closed.
  */
 function leafInPlay(
   state: PairSessionState,
@@ -36,21 +41,17 @@ function leafInPlay(
 ): WbsLeaf | null {
   const m = mf.doc.milestones[0]
   const leaves = m?.leaves ?? []
-  const mine = leaves.find((l) => l.id === state.currentLeafId)
+  const current = state.currentLeafId
+  const mine =
+    current === null ? undefined : leaves.find((l) => l.id === current)
   const next =
     m === undefined ? null : pendingLeaves(m).find((l) => l.id !== null)
   return mine ?? next ?? leaves.find((l) => l.id !== null) ?? null
 }
 
-/** A design block rendered as it is written in the note. */
+/** The leaf's block as it is written in the note, or null when there is none. */
 function blockText(block: WbsDesignBlock | null): string | null {
-  if (!block) return null
-  return [
-    `### ${block.id} — ${block.title}`,
-    '',
-    `Check: ${block.check ?? '(falta)'}`,
-    ...(block.detail === '' ? [] : ['', block.detail]),
-  ].join('\n')
+  return block === null ? null : renderDesignBlock(block)
 }
 
 /**
@@ -145,7 +146,9 @@ export function registerDesignCommand(
       }
       if (sesion === 'por_tarea' && !leaf) {
         ctx.ui.notify(
-          'sesion=por_tarea diseña una hoja, y este hito no tiene ninguna: desglosalo con /pair:wbs (Fase 2).',
+          milestone.leaves.some((l) => l.id === null)
+            ? 'La hoja en curso no tiene ID, así que no se diseña por hoja: corregila con /pair:wbs (los IDs se auto-asignan al agregar tareas) y volvé a /pair:design.'
+            : 'sesion=por_tarea diseña una hoja, y este hito no tiene ninguna: desglosalo con /pair:wbs (Fase 2).',
           'error',
         )
         return

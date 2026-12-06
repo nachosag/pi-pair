@@ -9,9 +9,12 @@
  */
 
 import type { Sesion } from './config.ts'
-import type { WbsDesignBlock } from './wbs-design.ts'
 
-import { parseDesignSection } from './wbs-design.ts'
+import {
+  MISSING_CHECK,
+  parseDesignSection,
+  renderDesignBlock,
+} from './wbs-design.ts'
 
 export type Fail = { ok: false; error: string }
 
@@ -25,12 +28,6 @@ export interface DesignScope {
 const CHECK_LINE = /^\s*Check:\s*(.*)$/u
 const fail = (error: string): Fail => ({ ok: false, error })
 
-/** One design block as it is written in a note and under `## Diseño`. */
-function renderBlock(b: WbsDesignBlock): string {
-  const check = b.check === null ? '' : `Check: ${b.check}\n\n`
-  return `### ${b.id} — ${b.title}\n\n${check}${b.detail}`.trim()
-}
-
 /**
  * Merge the note's blocks into the section by leaf id: `por_tarea` saves one
  * leaf at a time, so the blocks of the other leaves must survive the save (a
@@ -42,26 +39,34 @@ function mergeDesign(note: string, section: string[]): string[] {
   const byId = new Map(incoming.map((b) => [b.id, b] as const))
   const blocks = prev.blocks.map((b) => byId.get(b.id) ?? b)
   const added = incoming.filter((b) => !prev.blocks.some((o) => o.id === b.id))
-  const all = blocks.concat(added).map((b) => renderBlock(b))
+  const all = blocks.concat(added).map((b) => renderDesignBlock(b))
   return [prev.looseDesignText, ...all]
     .filter((part) => part !== '')
     .join('\n\n')
     .split('\n')
 }
 
-/** Each designed leaf needs a non-empty `Check:` on one physical line. */
+/**
+ * Each designed leaf needs a non-empty `Check:` on one physical line. The three
+ * ways a block fails that are distinct failures and say which one it is: a
+ * block with no `Check:` line, an empty one, and a check that continues on the
+ * indented line below.
+ */
 function noteGate(note: string): string | null {
   const lines = note.split('\n')
   const blocks = parseDesignSection(lines, 0).blocks
   for (const [i, b] of blocks.entries()) {
     const body = lines.slice(b.lineIndex + 1, blocks[i + 1]?.lineIndex)
     const at = body.findIndex((line) => CHECK_LINE.test(line))
-    const check = (body.at(at) ?? '').replace(CHECK_LINE, '$1').trim()
-    const next = body.at(at + 1) ?? ''
+    if (at === -1)
+      return `El bloque ### ${b.id} no tiene su Check: agregá un renglón "Check: <la regla que responde hecho / no hecho>" antes de aprobar el diseño.`
+    const check = (body[at] ?? '').replace(CHECK_LINE, '$1').trim()
+    if (check === '' || check === MISSING_CHECK)
+      return `El Check: de la hoja ${b.id} está vacío: escribí en un renglón la regla que responde hecho / no hecho (hoja nueva: /pair:wbs add <título>).`
+    const next = body[at + 1] ?? ''
     // A continuation line right under `Check:` is a check that needs two lines.
-    if (at !== -1 && check !== '' && (next.trim() === '' || !/^\s/u.test(next)))
-      continue
-    return `El Check: de la hoja ${b.id} no entra en un renglón: un solo renglón sin continuación, o la hoja se parte antes de aprobar el diseño (hoja nueva: /pair:wbs add <título>).`
+    if (next.trim() !== '' && /^\s/u.test(next))
+      return `El Check: de la hoja ${b.id} no entra en un renglón: un solo renglón sin continuación, o la hoja se parte antes de aprobar el diseño (hoja nueva: /pair:wbs add <título>).`
   }
   return null
 }
@@ -99,10 +104,16 @@ export function designNoteUpdate(opts: {
     )
   const gate = noteGate(opts.note)
   if (gate) return fail(gate)
+  // por_tarea approves the leaf in curso only: without one there is nothing to
+  // approve, and `null` is not a leaf id.
+  const inPlay = opts.scope.leafId
+  if (opts.scope.sesion === 'por_tarea' && inPlay === null)
+    return fail(
+      'No hay hoja en curso que diseñar: sesion=por_tarea diseña una hoja por vez. Elegí la hoja con /pair:task tNN y volvé a guardar.',
+    )
   const merged = mergeDesign(opts.note, opts.section)
   const blocks = parseDesignSection(merged, 0).blocks
-  const wanted =
-    opts.scope.sesion === 'por_hito' ? opts.leaves : [opts.scope.leafId]
+  const wanted = opts.scope.sesion === 'por_hito' ? opts.leaves : [inPlay]
   const left = wanted.find((id) => !blocks.some((b) => b.id === id && b.check))
   if (left !== undefined)
     return fail(

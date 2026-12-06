@@ -1,5 +1,10 @@
 import type { PairConfig, Sesion } from './config.ts'
-import type { WbsDesignBlock } from './wbs-design.ts'
+
+import {
+  type WbsDesignBlock,
+  blockHasCheck,
+  renderDesignBlock,
+} from './wbs-design.ts'
 
 /**
  * Phase 4 protocol messages: the `/pair:start` hydration, the leaf announce and
@@ -37,13 +42,7 @@ function leafLine(leafId: string, title: string, done: boolean): string {
 
 /** The block as it is written under `## Diseño`, or null when it is not usable. */
 function readyBlock(block: WbsDesignBlock | null): string | null {
-  if (!block || block.check === null) return null
-  return [
-    `### ${block.id} — ${block.title}`,
-    '',
-    `Check: ${block.check}`,
-    ...(block.detail === '' ? [] : ['', block.detail]),
-  ].join('\n')
+  return blockHasCheck(block) ? renderDesignBlock(block) : null
 }
 
 /** One line naming text under `## Diseño` that belongs to no leaf block. */

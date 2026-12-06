@@ -29,6 +29,12 @@ export const DESIGN_HEADING = /^##\s+Diseño\b/u
 export const SECTION_HEADING = /^##\s+/u
 const BLOCK_HEADING = /^###\s+(.*)$/u
 const CHECK_LINE = /^\s*Check:\s*(.*)$/u
+/**
+ * What a rendered block carries when its leaf has no check yet. It is a
+ * placeholder, never a check: the parser reads it back as a missing check, so a
+ * note repeating it cannot pass the atomicity gate (./store-design.ts).
+ */
+export const MISSING_CHECK = '(falta)'
 /** Leaf id and its optional separator: `tNN`, `tNN — título`, `tNN - título`. */
 export const LEAF_ID = /^t(\d+)\b\s*(?:[—–-]\s*)?(.*)$/u
 
@@ -80,7 +86,7 @@ export function parseDesignSection(
     const check = line.match(CHECK_LINE)
     if (check && !sawCheck) {
       const value = (check[1] ?? '').trim()
-      block.check = value === '' ? null : value
+      block.check = value === '' || value === MISSING_CHECK ? null : value
       sawCheck = true
       continue
     }
@@ -94,23 +100,53 @@ export function parseDesignSection(
   return { blocks, looseDesignText }
 }
 
+/** The `## Diseño` section inside a window of the file lines. */
+export interface DesignSection {
+  /** Index of the `## Diseño` heading line. */
+  headingLine: number
+  /** First line after the section, exclusive: the next `##` heading or `end`. */
+  endLine: number
+}
+
+/**
+ * The `## Diseño` section inside `lines[from, end)`: its heading line and where
+ * it ends (exclusive). `null` when that window has no such heading.
+ *
+ * This is the only scan of the section. The design parser, the storage envelope
+ * (./store.ts) and the hot leaf edits (./wbs-add.ts) all call it, so the three
+ * agree on the boundary: the section runs from its heading to the next level-2
+ * heading, or to the end of the window.
+ */
+export function designSectionIn(
+  lines: string[],
+  from = 0,
+  end = lines.length,
+): DesignSection | null {
+  const stop = Math.min(end, lines.length)
+  let headingLine = -1
+  for (let i = from; i < stop; i++) {
+    if (DESIGN_HEADING.test(lines[i] ?? '')) {
+      headingLine = i
+      break
+    }
+  }
+  if (headingLine === -1) return null
+  let endLine = headingLine + 1
+  while (endLine < stop && !SECTION_HEADING.test(lines[endLine] ?? ''))
+    endLine++
+  return { headingLine, endLine }
+}
+
 /** The `## Diseño` section of one milestone, read from its own line range. */
 export function readDesign(
   lines: string[],
   startLine: number,
   endLine: number,
 ): { blocks: WbsDesignBlock[]; looseDesignText: string } | null {
-  let at = -1
-  for (let i = startLine; i < endLine; i++) {
-    if (DESIGN_HEADING.test(lines[i] ?? '')) {
-      at = i
-      break
-    }
-  }
-  if (at === -1) return null
-  let end = at + 1
-  while (end < endLine && !SECTION_HEADING.test(lines[end] ?? '')) end++
-  return parseDesignSection(lines.slice(at + 1, end), at + 1)
+  const section = designSectionIn(lines, startLine, endLine)
+  if (section === null) return null
+  const from = section.headingLine + 1
+  return parseDesignSection(lines.slice(from, section.endLine), from)
 }
 
 /**
@@ -137,14 +173,21 @@ export function stripDesignSection(text: string): string {
     .trim()
 }
 
-/** The `## Diseño` block of one leaf, if the milestone file has it. */
+/**
+ * The `## Diseño` block of one leaf, if the milestone file has it.
+ *
+ * Leaf ids repeat across milestones (one file may hold several), so the block
+ * is looked up only in the milestone that owns the leaf: a homonym block in
+ * another milestone is not this leaf's design. The owning milestone is the
+ * first that has the leaf, the same order ./wbs.ts `findLeafById` uses.
+ */
 export function designBlockOf(
   doc: WbsDoc,
   leafId: string,
 ): WbsDesignBlock | null {
   for (const milestone of doc.milestones) {
-    const block = milestone.designBlocks.find((b) => b.id === leafId)
-    if (block) return block
+    if (!milestone.leaves.some((l) => l.id === leafId)) continue
+    return milestone.designBlocks.find((b) => b.id === leafId) ?? null
   }
   return null
 }
@@ -154,7 +197,33 @@ export function leafCheck(doc: WbsDoc, leafId: string): string | null {
   return designBlockOf(doc, leafId)?.check ?? null
 }
 
+/**
+ * Whether a block can be used as the leaf's contract: it needs its real
+ * one-line check. A missing check reads as `null` in the block, never as the
+ * placeholder, so every caller that refuses an undesigned leaf shares this one
+ * rule.
+ */
+export function blockHasCheck(
+  block: WbsDesignBlock | null,
+): block is WbsDesignBlock & { check: string } {
+  return block !== null && block.check !== null
+}
+
 /** Whether the leaf has its check, i.e. whether it can be worked and closed. */
 export function leafHasCheck(doc: WbsDoc, leafId: string): boolean {
-  return leafCheck(doc, leafId) !== null
+  return blockHasCheck(designBlockOf(doc, leafId))
+}
+
+/**
+ * One `### tNN` block as text, for the note, `## Diseño` and the messages: the
+ * single renderer, so a leaf without a check is always written the same way —
+ * the `(falta)` placeholder, which reads back as a missing check.
+ */
+export function renderDesignBlock(block: WbsDesignBlock): string {
+  return [
+    `### ${block.id} — ${block.title}`,
+    '',
+    `Check: ${block.check ?? MISSING_CHECK}`,
+    ...(block.detail === '' ? [] : ['', block.detail]),
+  ].join('\n')
 }
