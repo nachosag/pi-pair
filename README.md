@@ -1,17 +1,30 @@
 # pi-pair
 
 **Pair** es un protocolo de desarrollo asistido por IA implementado como paquete
-de [Pi](https://github.com/earendil-works/pi): mantiene al humano y al agente
-trabajando en sincronía, con sesiones desechables, una WBS viva como único
-estado persistente y review cruzado en cada artefacto.
+de [Pi](https://github.com/earendil-works/pi): simula a dos programadores
+trabajando simultáneamente sobre una misma tarea, colaborando continuamente para
+resolver un problema, escribir código, revisar decisiones y mejorar la calidad
+de la solución. Lo hace con sesiones desechables, una WBS viva como único estado
+persistente y review cruzado en cada artefacto.
 
 El protocolo completo está especificado en [`workflow.md`](./workflow.md); este
-paquete lo hace cumplir: bloqueo real de herramientas, hidratación de sesiones y
-commits y pushes según configuración.
+paquete lo hace cumplir: hidratación de las sesiones, las puertas del protocolo
+—el diseño con su `Check:` cerrado antes de codear, el `Check:` cumplido antes
+de cerrar, el review cruzado y los commits y pushes de los cierres— y la
+validación de la WBS.
+
+El agente no trabaja con las manos atadas: tiene todas sus herramientas y el
+control viene del protocolo, no de bloquear herramientas. Quién implementa lo
+decide la conversación: por defecto escribe el humano y el agente hace de
+_sparring_; cuando le delegás la hoja —"implementá esta hoja"— la implementa y
+te la entrega para el review, y la cerrás vos con `/pair:done`.
 
 ## Instalación
 
 ```bash
+# por proyecto (recomendado):
+pi install npm:pi-pair-workflow --local
+# global
 pi install npm:pi-pair-workflow
 # o desde el repo:
 pi install git:github.com/nachosag/pi-pair
@@ -19,57 +32,13 @@ pi install git:github.com/nachosag/pi-pair
 pi install /ruta/a/pi-pair
 ```
 
-## Actualizar desde 0.5.0
-
-0.6.0 agrega push y parte en dos los commits de cierre:
-
-- **Claves nuevas de config**: `frecuencia_push` (`por_tarea` / `por_hito`,
-  default `por_tarea`) y `modo_push` (`auto` / `manual` / `off`, default `off`).
-  Un `config.json` viejo sigue cargando: las claves que faltan toman su default.
-- **Dos commits en vez de uno**: el trabajo (`pair: …`, sin `.pair/`) y los
-  documentos (`docs(pair): PRD | WBS — …`). Si preferís un solo commit, no hay
-  switch: el `.pair/` ya no viaja en el commit de código.
-- **`save` por fase**: `/pair:prd save`, `/pair:wbs save` y `/pair:design save`
-  commitean la fase en el momento, sin esperar al primer cierre de hoja.
-
-## Actualizar desde 0.4.0
-
-Desde 0.4.0 la WBS cambia de formato. Dos cosas se van:
-
-- **`pair_step` ya no existe.** La hoja es una línea con su título, así que no
-  hay un paso intermedio por debajo. Si un paso necesitaba su propio review y
-  commit, era una hoja.
-- **Una hoja sin diseño no se trabaja.** El check ya no va en la hoja: va en su
-  bloque de diseño, y `/pair:design save` no aprueba un diseño sin un `Check:`
-  que entre en un renglón. El detalle indentado debajo de una hoja ya no se
-  carga en la sesión.
-
-La WBS ahora se escribe así:
-
-```markdown
-## Hito 4 — Binario único
-
-- [ ] t04 — Empaquetar el ejecutable
-
-## Diseño
-
-### t04 — Empaquetar el ejecutable
-
-Check: el ejecutable copiado a /tmp renderiza el mismo panel y sale limpio
-```
-
-Para migrar un `.pair/wbs/` existente:
-
-1. Corré `/pair:start`. Los errores nombran el archivo, la hoja y la línea.
-2. Mové el detalle técnico de cada hoja a su bloque de diseño en la sección
-   `## Diseño` del hito (`/pair:design save <nota>`), que es donde ahora vive lo
-   largo: reglas, contratos, datos y riesgos. Un título que necesite un "y" son
-   dos hojas.
-3. Escribí el `Check:` de cada hoja: una línea verificable que responda hecho /
-   no hecho. Si no entra en un renglón, eran dos hojas.
-
-El detalle indentado se tolera al parsear y emite un warning de migración, pero
-su contenido no llega a la sesión.
+Para actualizar alcanza con `pi update --extensions`, que reconcilia los
+paquetes declarados —los globales de `~/.pi/agent/settings.json` y los del
+proyecto en `.pi/settings.json`, que se leen con el proyecto confiado—: un
+origen npm o git se vuelve a buscar, y uno pinneado a una versión o un tag sigue
+pinneado. Un paquete instalado desde una ruta local no se copia: se carga desde
+ese checkout, así que actualizá el checkout (`git pull`) y después corré
+`pi update --extensions` para reconciliar el resto.
 
 ## El workflow
 
@@ -81,21 +50,22 @@ su contenido no llega a la sesión.
    incremental, un hito por vez. Cada hoja es una línea: `tNN — título`
    imperativo, sin check; el `Check:` de cada hoja vive en su bloque de
    diseño. `/pair:wbs save` valida la estructura (IDs únicos, títulos que
-   digan qué hacer) y commitea la WBS.
+   digan qué hacer) y commitea la WBS. `/pair:wbs add <título>` suma una hoja
+   al hito en curso cuando el alcance crece a mitad de camino.
 3. **Fase 3 — Diseño técnico** (`/pair:design`, obligatoria): resuelve el
    `Check:` de cada hoja, los contratos, los casos borde y las fronteras antes
-   de programar. La granularidad la fija `sesion`: el hito entero
-   (`por_hito`) o la hoja en curso (`por_tarea`); `/pair:design` hidrata las
-   hojas que todavía no tienen su bloque con `Check:`.
+   de programar. La granularidad la fija `sesion`: la hoja en curso
+   (`por_tarea`, por defecto) o el hito entero (`por_hito`); `/pair:design`
+   hidrata las hojas que todavía no tienen su bloque con `Check:`.
    `/pair:design save <nota>` es la puerta de atomicidad: **mergea los bloques
    `### tNN — título` de la nota por id** en la sección `## Diseño` del archivo
    del hito (los bloques de las otras hojas no se tocan) y valida que cada hoja
    diseñada tenga un `Check:` en un renglón antes de escribir; si no entra, la
-   hoja se parte como cambio menor y no se guarda nada. Después la commitea con
-   la WBS.
+   hoja se parte con `/pair:wbs add <título>` y no se guarda nada. Después la
+   commitea con la WBS.
 4. **Fase 4 — Implementación** (`/pair:start`, `/pair:task`, `/pair:review`,
-   `/pair:done`): una sesión nueva por hito (o por hoja, con
-   `sesion=por_tarea`); la IA carga el hito actual —encabezado e índice de hojas
+   `/pair:done`): una sesión nueva por hoja (o por hito, con
+   `sesion=por_hito`); la IA carga el hito actual —encabezado e índice de hojas
    con `por_hito`, solo la hoja en curso con `por_tarea`— y el bloque de diseño
    de esa hoja: el diseño se carga siempre por hoja, nunca la sección
    `## Diseño` completa. Más la config. Con `por_tarea` el arranque además
@@ -104,19 +74,26 @@ su contenido no llega a la sesión.
    hoja en curso le falta el bloque o su `Check:`, el arranque no lo inventa:
    pide `/pair:design` y para. `/pair:done` se niega a cerrar una hoja sin
    bloque con `Check:`.
-   Con `implementador=humano`, el harness desactiva
-   las herramientas de edición (modo navegador con bloqueo real, no promesas
-   del prompt).
-5. **Gestión de cambios** (`/pair:change menor|mayor`): `menor` agrega la hoja
-   a la WBS y le crea su bloque `### tNN` en `## Diseño` con el `Check:`
-   pendiente; el cambio no se cierra hasta guardar un `Check:` de un renglón con
-   `/pair:design save`. `mayor` dispara la mini-iteración de alcance.
+   Sin herramientas bloqueadas ni permisos que abrir: la IA conserva todas sus
+   herramientas y hace de sparring hasta que le pedís la hoja en la
+   conversación ("implementá esta hoja"); ahí la implementa y te la entrega para
+   el review, que es de quien no implementó. `/pair:done` es el único cierre:
+   marca la hoja, commitea y pushea según config y, si era la última pendiente
+   del hito, cierra el hito en el mismo comando con la verificación de
+   integración y el commit de `frecuencia_commit=por_hito`.
+5. **Gestión de cambios** (lenguaje natural, sin comando propio): "agregá una
+   hoja al hito" → `/pair:wbs add <título>`, que crea la hoja y su bloque
+   `### tNN` en `## Diseño` con el `Check:` pendiente; el cambio no se cierra
+   hasta guardar ese `Check:` de un renglón con `/pair:design save`. "Quiero una
+   nueva feature" → iteración de alcance: PRD y después WBS, en sesiones nuevas.
+   "No me gusta el diseño de esta hoja" → se reescribe el bloque y se valida con
+   `/pair:design save`.
 
 ## Estado en el repo
 
 ```
 .pair/
-├── config.json   # implementador, frecuencias y modos de commit/push, sesion
+├── config.json   # frecuencias y modos de commit/push, sesion
 ├── prd/          # un archivo por sección + index.md (fuente de verdad, bajo demanda)
 └── wbs/          # un hito-NN.md por hito + index.md; único estado entre sesiones
     └── hito-01.md  # '## Hito 1 — ...', hojas tNN y su sección '## Diseño'
@@ -124,50 +101,61 @@ su contenido no llega a la sesión.
 
 ## Comandos
 
-| Comando                          | Qué hace                                                                                                       |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `/pair:config [clave=valor ...]` | Lee o setea la configuración                                                                                   |
-| `/pair:prd [delegar\|save]`      | Fase 1: PRD; `save` commitea los docs y cierra la fase                                                         |
-| `/pair:wbs [N\|save]`            | Fase 2: desglose en hojas de una línea; `save` commitea la WBS                                                 |
-| `/pair:design [save <nota>]`     | Fase 3: diseño por `sesion`; `save` mergea los bloques `### tNN` y es la puerta del `Check:`                   |
-| `/pair:start [hito]`             | Fase 4: hidrata el hito y el bloque de diseño de la hoja en curso (PRD excluido); pide `/pair:design` si falta |
-| `/pair:task [id]`                | Hoja en curso: anuncia la hoja y carga su bloque de diseño                                                     |
-| `/pair:review [id]`              | Puerta de calidad; la lente depende de quién implementó                                                        |
-| `/pair:done [id]`                | Marca la hoja completada y commitea según config; sin bloque con `Check:` se niega                             |
-| `/pair:milestone-close`          | Verificación de integración y commit por_hito                                                                  |
-| `/pair:delegate on\|off`         | Delegación puntual de una hoja a la IA                                                                         |
-| `/pair:change menor\|mayor`      | `menor` agrega la hoja y su bloque con `Check:` pendiente; `mayor` cambia alcance                              |
+| Comando                             | Qué hace                                                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `/pair:config [clave=valor ...]`    | Lee o setea la configuración; una clave desconocida se rechaza                                                       |
+| `/pair:prd [delegar\|save]`         | Fase 1: PRD; `save` commitea los docs y cierra la fase                                                               |
+| `/pair:wbs [N\|add <título>\|save]` | Fase 2: desglose en hojas de una línea; `add` suma una hoja, `save` commitea la WBS                                  |
+| `/pair:design [hito\|save <nota>]`  | Fase 3: diseño por `sesion`; `save` mergea los bloques `### tNN` y es la puerta del `Check:`                         |
+| `/pair:start [hito]`                | Fase 4: hidrata el hito y el bloque de diseño de la hoja en curso (PRD excluido); pide `/pair:design` si falta       |
+| `/pair:task [id]`                   | Hoja en curso: anuncia la hoja y carga su bloque de diseño                                                           |
+| `/pair:review [id]`                 | Puerta de calidad: revisa quien no implementó la hoja                                                                |
+| `/pair:done [id]`                   | Cierra la hoja (commit y push según config); en la última pendiente cierra el hito; sin bloque con `Check:` se niega |
 
 ### Entrada por lenguaje natural
 
-El workflow también se entra hablando. Las skills viajan con el paquete: una por
-fase — `pair-prd`, `pair-wbs`, `pair-design` y `pair-start` — más `pair`, el
-router que resuelve la fase desde el estado de `.pair/`. Las skills invocan los
-comandos y nunca los reemplazan: la validación, la hidratación y los commits
-siguen en el código. Alcanza con decir "quiero hacer el prd", "desglosar el
-hito", "quiero hacer el diseño" o "qué tengo que hacer hoy".
+El lenguaje natural es la interfaz principal; los comandos son la maquinaria que
+hay abajo. Las skills viajan con el paquete: una por fase — `pair-prd`,
+`pair-wbs`, `pair-design` y `pair-start` — más `pair`, el router que resuelve la
+fase desde el estado de `.pair/`. Las skills invocan los comandos y nunca los
+reemplazan: la validación, la hidratación y los commits siguen en el código.
+
+| Decís                                                                | Entra en                                                                                           |
+| :------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------- |
+| "implementá esta hoja", "delegá esta hoja", "la hago yo"             | Fase 4 (`pair-start`): la IA implementa la hoja o vuelve al sparring                               |
+| "quiero una nueva feature"                                           | Fase 1 (`pair-prd`) y después Fase 2 (`pair-wbs`): itera el alcance y baja a hojas nuevas          |
+| "no me gusta el diseño, hagámoslo de nuevo"                          | Fase 3 (`pair-design`): reescribe el bloque de la hoja y lo valida con `/pair:design save`         |
+| "agregá una hoja al hito"                                            | Fase 2 (`pair-wbs`): `/pair:wbs add <título>`, con el `Check:` pendiente hasta `/pair:design save` |
+| "no me gusta el PRD", "no me gusta la WBS, hagámoslo de nuevo"       | Rehace esa fase con `/pair:prd` o `/pair:wbs` en una sesión nueva                                  |
+| "quiero hacer el PRD", "desglosar el hito", "quiero hacer el diseño" | La fase que corresponda, en una sesión nueva                                                       |
+| "qué tengo que hacer hoy", "arranco"                                 | Fase 4 (`pair-start`)                                                                              |
 
 ## Configuración
 
 ```json
 {
-  "implementador": "humano",
   "frecuencia_commit": "por_tarea",
   "modo_commit": "auto",
   "frecuencia_push": "por_tarea",
-  "modo_push": "off",
-  "sesion": "por_hito"
+  "modo_push": "auto",
+  "sesion": "por_tarea"
 }
 ```
+
+Esos son los defaults: `/pair:config` sin argumentos los muestra, y
+`/pair:config clave=valor ...` fija los que le pasen. Las claves válidas son esas
+cinco y nada más. Un `.pair/config.json` viejo sigue cargando: las claves que
+esta versión ya no usa se ignoran al leer, y lo que falte toma su default. En la
+línea de comandos no hay tolerancia: una clave desconocida o un valor fuera de
+la lista se rechazan con la lista de válidos.
 
 Los documentos (`.pair/`) van en su propio commit, nunca mezclados con el
 código: `docs(pair): PRD — …`, `docs(pair): WBS — …`. Podés commitearlos cuando
 cierres cada fase con `/pair:prd save`, `/pair:wbs save` y `/pair:design save`, o
 esperar al cierre de hoja/hito según `frecuencia_commit`. El push corre con su
 propia frecuencia y además después de cualquier cierre que haya commiteado (un
-commit que nadie publica es un error de apareo), y arranca apagado: publicar una
-rama es una decisión, no bookkeeping. El remoto se resuelve como lo hace git:
-`branch.<rama>.pushRemote`, después `remote.pushDefault`, después
+commit que nadie publica es un error de apareo). El remoto se resuelve como lo
+hace git: `branch.<rama>.pushRemote`, después `remote.pushDefault`, después
 `branch.<rama>.remote`, y si hay un solo remoto, ese; con varios remotos y
 ninguno `origin`, no adivina: se niega y te dice cómo elegir. El upstream de la
 rama solo se setea si no existía: no te cambia el remoto de fetch. Con `.pair/`
@@ -175,29 +163,8 @@ en el `.gitignore` del proyecto, el commit de docs no se hace y no se fuerza
 nada. Si el commit del trabajo falla o lo rechazás en modo manual, los docs y el
 push no se intentan.
 
-### Combos en `/pair:config`
-
-`/pair:config` acepta dos atajos que fijan cuatro claves de una:
-
-| Combo          | Qué fija                                                                                               |
-| :------------- | :----------------------------------------------------------------------------------------------------- |
-| `combo=humano` | `implementador=humano`, `frecuencia_commit=por_tarea`, `frecuencia_push=por_tarea`, `sesion=por_tarea` |
-| `combo=ia`     | `implementador=ia`, `frecuencia_commit=por_hito`, `frecuencia_push=por_hito`, `sesion=por_hito`        |
-
-El combo se expande en el lugar donde aparece y el orden manda: `/pair:config
-combo=ia sesion=por_tarea` termina con `sesion=por_tarea`, y `/pair:config
-sesion=por_tarea combo=ia` termina con `sesion=por_hito`. `modo_commit` y
-`modo_push` no se tocan. Los combos son recomendaciones, no ataduras: después
-de aplicarlos podés pisar cualquier clave a mano, y `combo` es solo azúcar de
-línea de comandos (no es una clave de `.pair/config.json`).
-
 ## Límites conocidos (v1)
 
-- En modo navegador, ambos shells (`bash` y `powershell`) siguen activos: la IA
-  necesita compilar, correr tests e investigar el stack, y por ende puede
-  escribir archivos a través de ellos. El bloqueo duro cubre `edit`, `write`,
-  `codemode` y toda la familia de subagentes. Upgrade planeado: exec en sandbox
-  con comandos whitelisteados, o sesión en contenedor descartable.
 - `getArgumentCompletions` de `/pair:start` lee la WBS con `process.cwd()`
   (el cwd del comando es el autoritativo).
 
