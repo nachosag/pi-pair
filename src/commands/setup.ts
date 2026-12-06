@@ -3,6 +3,8 @@ import type {
   ExtensionCommandContext,
 } from '@earendil-works/pi-coding-agent'
 
+import type { PairSessionState } from '../state.ts'
+
 import { commitDocsNow } from '../commit-notes.ts'
 import {
   PAIR_PRD_DIR,
@@ -12,8 +14,14 @@ import {
   loadConfig,
   saveConfig,
 } from '../config.ts'
-import { prdPhaseMessage, wbsPhaseMessage } from '../protocol.ts'
-import { prdExists, readMilestoneFiles } from '../store.ts'
+import { leafAddedMessage, prdPhaseMessage, wbsPhaseMessage } from '../protocol.ts'
+import {
+  addLeafToMilestone,
+  currentMilestoneFile,
+  findActiveMilestoneFile,
+  prdExists,
+  readMilestoneFiles,
+} from '../store.ts'
 
 /** Shared helpers for command modules. */
 
@@ -33,7 +41,6 @@ export function requireConfig(
 
 function configSummary(config: PairConfig): string {
   return [
-    `implementador=${config.implementador}`,
     `frecuencia_commit=${config.frecuencia_commit}`,
     `modo_commit=${config.modo_commit}`,
     `frecuencia_push=${config.frecuencia_push}`,
@@ -42,15 +49,37 @@ function configSummary(config: PairConfig): string {
   ].join('\n')
 }
 
-export function registerSetupCommands(pi: ExtensionAPI): void {
+/**
+ * The leaf-add target: the session's milestone when there is one, otherwise the
+ * first milestone of the WBS that still has pending leaves (Fase 2 sessions run
+ * before /pair:start, so there is often no session milestone yet).
+ */
+function leafTarget(
+  root: string,
+  state: PairSessionState,
+): { number: number; title: string } | null {
+  const active = findActiveMilestoneFile(root, state.milestone)
+  const milestone =
+    active?.doc.milestones[0] ??
+    currentMilestoneFile(root)?.doc.milestones[0] ??
+    null
+  if (!milestone || milestone.number === null) return null
+  return { number: milestone.number, title: milestone.title }
+}
+
+/** `/pair:wbs add "Título"` may arrive with the quotes typed. */
+function unquote(raw: string): string {
+  return raw.replace(/^"(.*)"$/u, '$1').trim()
+}
+
+export function registerSetupCommands(
+  pi: ExtensionAPI,
+  state: PairSessionState,
+): void {
   pi.registerCommand('pair:config', {
     description: 'Pair: leer o setear configuración (clave=valor ...)',
     getArgumentCompletions: (prefix: string) => {
       const options = [
-        'combo=humano',
-        'combo=ia',
-        'implementador=humano',
-        'implementador=ia',
         'frecuencia_commit=por_tarea',
         'frecuencia_commit=por_hito',
         'modo_commit=auto',
@@ -134,15 +163,49 @@ export function registerSetupCommands(pi: ExtensionAPI): void {
 
   pi.registerCommand('pair:wbs', {
     description:
-      'Pair Fase 2: desglose y validación; con `save` commitea los docs',
+      'Pair Fase 2: desglose y validación; con `add <título>` agrega una hoja al hito, con `save` commitea los docs',
     getArgumentCompletions: (prefix: string) => {
-      const hits = ['save', '1', '3'].filter((o) => o.startsWith(prefix))
+      const hits = ['add', 'save', '1', '3'].filter((o) => o.startsWith(prefix))
       return hits.length > 0
         ? hits.map((value) => ({ value, label: value }))
         : null
     },
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const tokens = args.trim().split(/\s+/).filter(Boolean)
+      if (tokens[0] === 'add') {
+        const cfg = requireConfig(ctx)
+        if (!cfg) return
+        const title = unquote(tokens.slice(1).join(' '))
+        if (title === '') {
+          ctx.ui.notify(
+            'Formato: /pair:wbs add <título>. El título no lleva check: el comando le crea su bloque ### tNN en ## Diseño con el Check: pendiente.',
+            'error',
+          )
+          return
+        }
+        const target = leafTarget(ctx.cwd, state)
+        if (!target) {
+          ctx.ui.notify(
+            'No encontré un hito con número en .pair/wbs/ donde agregar la hoja: desglosá el hito primero (Fase 2).',
+            'error',
+          )
+          return
+        }
+        const result = addLeafToMilestone(ctx.cwd, target.number, title)
+        if (!result.ok) {
+          ctx.ui.notify(result.error, 'error')
+          return
+        }
+        pi.sendUserMessage(
+          leafAddedMessage(
+            result.id,
+            title,
+            target.title,
+            cfg.config.sesion,
+          ),
+        )
+        return
+      }
       if (tokens[0] === 'save') {
         const cfg = requireConfig(ctx)
         if (!cfg) return

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   designPhaseMessage,
   milestoneCloseMessage,
-  reviewHumanImplementedMessage,
+  reviewCrossMessage,
   wbsPhaseMessage,
 } from './protocol.ts'
 
@@ -84,7 +84,7 @@ describe('Fase 3 obligatoria', () => {
       expect(msg).toContain('### tNN — título')
       expect(msg).toContain('Check: <una línea')
       expect(msg).toContain('/pair:design save')
-      expect(msg).toContain('/pair:change menor')
+      expect(msg).toContain('/pair:wbs add')
     }
   })
 
@@ -118,10 +118,12 @@ describe('Fase 3 obligatoria', () => {
     expect(msg).toContain('todavía no tiene bloque de diseño')
   })
 
-  test('el review se lente sobre el bloque de diseño de la hoja', () => {
-    const msg = reviewHumanImplementedMessage('t01', 'Login')
+  test('el review es de quien no implementó y se lente sobre el bloque', () => {
+    const msg = reviewCrossMessage('t01', 'Login')
+    expect(msg).toContain('quien no implementó')
     expect(msg).toContain('bloque de diseño de la hoja')
     expect(msg).toContain('bajo demanda')
     expect(msg).not.toContain('Nota de Diseño del Hito, si existe')
+    expect(msg).not.toContain('/pair:delegate')
   })
 })

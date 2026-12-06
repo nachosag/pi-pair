@@ -22,8 +22,6 @@ export default function pairExtension(pi: ExtensionAPI): void {
     // Sessions are disposable: reset in-memory protocol state on every start.
     state.milestone = null
     state.currentLeafId = null
-    state.leafImplementer = new Map()
-    state.delegationArmed = false
     if (wbsMilestoneFiles(ctx.cwd).length > 0) {
       ctx.ui.notify(
         'Pair: hay una WBS en .pair/wbs/ — abrí el hito con /pair:start [hito].',
@@ -32,7 +30,7 @@ export default function pairExtension(pi: ExtensionAPI): void {
     }
   })
 
-  registerSetupCommands(pi)
+  registerSetupCommands(pi, state)
   registerMilestoneCommands(pi, state)
   registerDesignCommand(pi, state)
   registerQualityCommands(pi, state)

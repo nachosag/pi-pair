@@ -61,7 +61,7 @@ function noteGate(note: string): string | null {
     // A continuation line right under `Check:` is a check that needs two lines.
     if (at !== -1 && check !== '' && (next.trim() === '' || !/^\s/u.test(next)))
       continue
-    return `El Check: de la hoja ${b.id} no entra en un renglón: un solo renglón sin continuación, o la hoja se parte como cambio menor (/pair:change menor) antes de aprobar el diseño.`
+    return `El Check: de la hoja ${b.id} no entra en un renglón: un solo renglón sin continuación, o la hoja se parte antes de aprobar el diseño (hoja nueva: /pair:wbs add <título>).`
   }
   return null
 }
@@ -106,7 +106,7 @@ export function designNoteUpdate(opts: {
   const left = wanted.find((id) => !blocks.some((b) => b.id === id && b.check))
   if (left !== undefined)
     return fail(
-      `La hoja ${left} no tiene su bloque con un Check: de un renglón en ## Diseño: diseñala o partila como cambio menor (/pair:change menor) antes de aprobar el diseño.`,
+      `La hoja ${left} no tiene su bloque con un Check: de un renglón en ## Diseño: diseñala, o partila antes de aprobar el diseño (hoja nueva: /pair:wbs add <título>).`,
     )
   return { ok: true, body: merged }
 }

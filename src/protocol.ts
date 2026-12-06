@@ -58,7 +58,7 @@ export function designPhaseMessage(opts: {
   if (opts.slice.trim() !== '') lines.push('', label, '', opts.slice.trim())
   lines.push(
     '',
-    'Cerrá el diseño con /pair:design save <nota> (bloques ### tNN — título). Es la puerta de atomicidad: valida un Check: de un renglón por hoja diseñada; si un check no entra en un renglón, la hoja se parte como cambio menor (/pair:change menor).',
+    'Cerrá el diseño con /pair:design save <nota> (bloques ### tNN — título). Es la puerta de atomicidad: valida un Check: de un renglón por hoja diseñada; si un check no entra en un renglón, la hoja se parte antes de aprobar el diseño (hoja nueva: /pair:wbs add <título>).',
   )
   return lines.join('\n')
 }
@@ -78,13 +78,17 @@ export function designSavedMessage(
   return lines.join('\n')
 }
 
-export function reviewHumanImplementedMessage(
+/**
+ * The cross review, message-neutral: the harness does not track who implemented
+ * each leaf, so the rule is the protocol's — whoever did not implement reviews.
+ */
+export function reviewCrossMessage(
   leafId: string,
   leafTitle: string,
 ): string {
   return [
     `[Pair — review cruzado]`,
-    `El humano implementó la hoja ${leafId} — ${leafTitle}. La revisión es tuya.`,
+    `Hoja ${leafId} — ${leafTitle}. El review es de quien no implementó: si la implementaste vos, pedí el review; si la implementó la otra parte, revisá vos.`,
     '',
     'Verificá, en este orden:',
     '1. Cumplimiento exacto de la tarea según la WBS.',
@@ -94,12 +98,8 @@ export function reviewHumanImplementedMessage(
     '',
     'Regla anti-fricción: no reabrís debates de diseño ya resueltos en la Fase 3. Una posible mejora de diseño nueva se menciona como observación menor, sin frenar la tarea ni cambiar el contrato en caliente (salvo bloqueo técnico real).',
     '',
-    'Si encontrás errores reales, reportá qué corregir y vuelvan a iterar. Está prohibido editar código vos: el ajuste lo hace el humano (salvo delegación explícita con /pair:delegate on). Si pasa, decilo claramente para que el humano cierre con /pair:done.',
+    'Si encontrás errores reales, reportá qué corregir y vuelvan a iterar: el ajuste lo hace quien implementó, no quien revisa. Si el review pasa, la hoja se cierra con /pair:done.',
   ].join('\n')
-}
-
-export function reviewAiImplementedNotice(leafId: string): string {
-  return `La IA implementó la hoja ${leafId}, así que la revisión es tuya: inspeccioná el cambio acotado (git diff) y pedí ajustes en la conversación, o cerrá con /pair:done ${leafId}.`
 }
 
 export function prdPhaseMessage(hasPrd: boolean, iaDrafts: boolean): string {
@@ -159,10 +159,8 @@ export function wbsPhaseMessage(hasPrd: boolean, window = 1): string {
 // The Fase 4 messages live in ./protocol-impl.ts to keep both modules under the
 // line cap; re-exported so every caller and test keeps one import.
 export {
-  changeMajorMessage,
-  changeMinorMessage,
   hydrationMessage,
-  iaImplementLeafMessage,
+  leafAddedMessage,
   leafAnnounceMessage,
   milestoneCloseMessage,
 } from './protocol-impl.ts'

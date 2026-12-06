@@ -212,7 +212,7 @@ describe('Nota de Diseño: merge por id y puerta de atomicidad', () => {
   test('con por_hito toda hoja necesita su bloque con un Check:', () => {
     const error = rejectNote(seedDesign(), blk('t01', 'ok'), porHito)
     expect(error).toContain('t02')
-    expect(error).toContain('/pair:change menor')
+    expect(error).toContain('/pair:wbs add')
   })
 
   test('con por_tarea alcanza con el bloque de la hoja en curso', () => {
@@ -225,7 +225,7 @@ describe('Nota de Diseño: merge por id y puerta de atomicidad', () => {
   test('con por_tarea la hoja en curso sin bloque no aprueba', () => {
     const error = rejectNote(seedDesign(), blk('t01', 'ok'), porTarea('t02'))
     expect(error).toContain('t02')
-    expect(error).toContain('/pair:change menor')
+    expect(error).toContain('/pair:wbs add')
   })
 
   test('rechaza un Check: que no entra en un renglón o quedó vacío', () => {

@@ -3,17 +3,10 @@ import type {
   ExtensionCommandContext,
 } from '@earendil-works/pi-coding-agent'
 
-import type { PairConfig } from '../config.ts'
 import type { PairSessionState } from '../state.ts'
 
-import { disableNavigatorMode, enableNavigatorMode } from '../blocking.ts'
 import { closeGitNotes } from '../commit-notes.ts'
-import { gitDiffStat } from '../git.ts'
-import {
-  milestoneCloseMessage,
-  reviewAiImplementedNotice,
-  reviewHumanImplementedMessage,
-} from '../protocol.ts'
+import { milestoneCloseMessage, reviewCrossMessage } from '../protocol.ts'
 import {
   findActiveMilestoneFile,
   findLeafByIdInFile,
@@ -42,6 +35,11 @@ function resolveLeaf(
   return milestone ? (pendingLeaves(milestone)[0] ?? null) : null
 }
 
+/** Git notes of a close, appended to the notify only when there are some. */
+function notesSuffix(notes: string[]): string {
+  return notes.length > 0 ? ` ${notes.join(' ')}` : ''
+}
+
 export function registerQualityCommands(
   pi: ExtensionAPI,
   state: PairSessionState,
@@ -67,23 +65,14 @@ export function registerQualityCommands(
         )
         return
       }
-      const implementer =
-        state.leafImplementer.get(leaf.id) ?? cfg.config.implementador
-      if (implementer === 'humano') {
-        pi.sendUserMessage(reviewHumanImplementedMessage(leaf.id, leaf.title))
-      } else {
-        const diff = await gitDiffStat(ctx.cwd)
-        ctx.ui.notify(
-          `${reviewAiImplementedNotice(leaf.id)}\n${diff.ok ? diff.output.slice(0, 2000) : ''}`,
-          'info',
-        )
-      }
+      // Message-neutral: whoever did not implement the leaf reviews it.
+      pi.sendUserMessage(reviewCrossMessage(leaf.id, leaf.title))
     },
   })
 
   pi.registerCommand('pair:done', {
     description:
-      'Pair cierre de hoja: marca completada y commitea según config',
+      'Pair cierre de hoja: marca completada y commitea según config; en la última hoja cierra el hito',
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const cfg = requireConfig(ctx)
       if (!cfg) return
@@ -128,110 +117,43 @@ export function registerQualityCommands(
         return
       }
       state.currentLeafId = null
-      state.leafImplementer.delete(leaf.id)
+      // The last pending leaf closes the milestone in the same handler: the
+      // integration-verification message plus the por_hito commit, so closing
+      // a milestone never needs a second command.
+      const closesMilestone = pendingLeaves(milestone).length - 1 === 0
+      if (closesMilestone) {
+        pi.sendUserMessage(
+          milestoneCloseMessage(milestone.title, milestone.leaves.length),
+        )
+      }
       const notes = await closeGitNotes(ctx, cfg.config, {
         frequency: 'por_tarea',
         workMessage: `pair: ${leaf.id} — ${leaf.title}`,
         docsSubject: `hito ${mf.number ?? milestone.number}, ${leaf.id} completada`,
       })
-      const remaining = pendingLeaves(milestone).length - 1
+      if (closesMilestone) {
+        notes.push(
+          ...(await closeGitNotes(ctx, cfg.config, {
+            frequency: 'por_hito',
+            workMessage: `pair: cierre del hito "${milestone.title}"`,
+            docsSubject: `cierre del hito ${mf.number ?? milestone.number}`,
+          })),
+        )
+        state.milestone = null
+        ctx.ui.notify(
+          `${leaf.id} completada en la WBS. Hito "${milestone.title}" cerrado: verificá la integración con la IA antes de seguir.${notesSuffix(notes)}`,
+          'info',
+        )
+        return
+      }
       const milestoneNote =
-        remaining === 0
-          ? ' El hito está completo: cerralo con /pair:milestone-close.'
-          : cfg.config.sesion === 'por_tarea'
-            ? ' Cerrá esta sesión: la hoja siguiente va en una conversación nueva con /pair:start.'
-            : ` Hojas pendientes del hito: ${remaining}.`
+        cfg.config.sesion === 'por_tarea'
+          ? ' Cerrá esta sesión: la hoja siguiente va en una conversación nueva con /pair:start.'
+          : ` Hojas pendientes del hito: ${pendingLeaves(milestone).length - 1}.`
       ctx.ui.notify(
-        `${leaf.id} completada en la WBS.${milestoneNote}${notes.length > 0 ? ` ${notes.join(' ')}` : ''}`,
+        `${leaf.id} completada en la WBS.${milestoneNote}${notesSuffix(notes)}`,
         'info',
       )
-    },
-  })
-
-  pi.registerCommand('pair:milestone-close', {
-    description:
-      'Pair cierre de hito: verificación de integración y commit por_hito',
-    handler: async (_args: string, ctx: ExtensionCommandContext) => {
-      const cfg = requireConfig(ctx)
-      if (!cfg) return
-      const mf = findActiveMilestoneFile(ctx.cwd, state.milestone)
-      if (!mf) {
-        ctx.ui.notify(
-          'No hay hito activo: abrí la sesión de hito con /pair:start.',
-          'error',
-        )
-        return
-      }
-      const milestone = mf.doc.milestones[0]!
-      const pending = pendingLeaves(milestone)
-      if (pending.length > 0) {
-        ctx.ui.notify(
-          `El hito "${milestone.title}" todavía tiene hojas pendientes: ${pending.map((l) => l.id).join(', ')}.`,
-          'error',
-        )
-        return
-      }
-      pi.sendUserMessage(
-        milestoneCloseMessage(milestone.title, milestone.leaves.length),
-      )
-      const notes = await closeGitNotes(ctx, cfg.config, {
-        frequency: 'por_hito',
-        workMessage: `pair: cierre del hito "${milestone.title}"`,
-        docsSubject: `cierre del hito ${mf.number ?? milestone.number}`,
-      })
-      state.milestone = null
-      state.currentLeafId = null
-      ctx.ui.notify(
-        `Hito "${milestone.title}" cerrado. Verificá la integración con la IA antes de seguir.${notes.length > 0 ? ` ${notes.join(' ')}` : ''}`,
-        'info',
-      )
-    },
-  })
-
-  pi.registerCommand('pair:delegate', {
-    description:
-      'Pair delegación puntual: habilita edición para la hoja en curso',
-    getArgumentCompletions: (prefix: string) => {
-      const options = ['on', 'off']
-      const hits = options.filter((o) => o.startsWith(prefix))
-      return hits.length > 0
-        ? hits.map((value) => ({ value, label: value }))
-        : null
-    },
-    handler: async (args: string, ctx: ExtensionCommandContext) => {
-      const cfg: { config: PairConfig } | null = requireConfig(ctx)
-      if (!cfg) return
-      const mode = args.trim().toLowerCase()
-      if (mode === 'on') {
-        disableNavigatorMode(pi, state.navigator)
-        state.delegationArmed = true
-        ctx.ui.notify(
-          'Edición habilitada para la hoja en curso: la IA la implementa y después la revisás vos (/pair:review).',
-          'info',
-        )
-      } else if (mode === 'off') {
-        state.delegationArmed = false
-        if (cfg.config.implementador === 'humano') {
-          enableNavigatorMode(pi, state.navigator)
-          ctx.ui.notify('Modo navegador restaurado.', 'info')
-        } else {
-          ctx.ui.notify(
-            'Delegación desarmada (implementador=ia: la IA sigue con edición habilitada).',
-            'info',
-          )
-        }
-      } else {
-        const iaMode = cfg.config.implementador === 'ia'
-        const status = state.delegationArmed
-          ? 'armada: la próxima hoja la implementa la IA y la revisás vos'
-          : iaMode
-            ? 'no armada (implementador=ia: la IA ya implementa cada hoja con edición habilitada)'
-            : 'no armada'
-        ctx.ui.notify(
-          `Delegación ${status}. Formato: /pair:delegate on | off`,
-          'info',
-        )
-      }
     },
   })
 }

@@ -1,12 +1,13 @@
 /**
- * Hot edits to a milestone file: a minor change (`/pair:change menor "Título"`)
- * adds the one-line leaf (`- [ ] tNN — título`) and opens its `### tNN —
- * título` design block under `## Diseño` with an empty `Check:`.
+ * Hot edits to a milestone file: `/pair:wbs add "Título"` adds the one-line
+ * leaf (`- [ ] tNN — título`) and opens its `### tNN — título` design block
+ * under `## Diseño` with an empty `Check:`.
  *
  * The empty `Check:` is deliberate. It is pending work, not a check: the design
  * gate (./store-design.ts) rejects a note that leaves it empty and this leaf
  * cannot be worked or closed until a real one-line check is written with
- * `/pair:design save` — exactly what workflow.md asks of a minor change.
+ * `/pair:design save` — exactly what workflow.md asks of a leaf added in
+ * Fase 2.
  *
  * It reads the section headings from ./wbs-design.ts and nothing else, so the
  * envelope (./wbs.ts) can depend on it without an import cycle.

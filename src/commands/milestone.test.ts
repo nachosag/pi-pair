@@ -9,7 +9,6 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { type PairSessionState, createSessionState } from '../state.ts'
-import { readMilestoneFiles } from '../store.ts'
 import { registerMilestoneCommands } from './milestone.ts'
 
 const WBS = [
@@ -227,69 +226,6 @@ describe('/pair:task carga el bloque de la hoja pedida', () => {
       const msg = h.sent.at(-1) ?? ''
       expect(msg).toContain('/pair:design')
       expect(msg).not.toContain('### t01')
-    } finally {
-      h.dispose()
-    }
-  })
-})
-
-describe('/pair:change menor', () => {
-  test('agrega la hoja sin check y le abre el bloque con el Check: pendiente', async () => {
-    const h = harness({ sesion: 'por_hito' })
-    try {
-      await h.run('pair:start', '1')
-      await h.run('pair:change', 'menor "Endpoint de salud"')
-      const text = wbsText(h.root)
-      expect(text).toContain('- [ ] t03 — Endpoint de salud')
-      expect(text).not.toContain('·')
-      expect(text).toContain('### t03 — Endpoint de salud')
-      const { files } = readMilestoneFiles(h.root)
-      const blocks = files[0]?.doc.milestones[0]?.designBlocks ?? []
-      expect(blocks.map((b) => b.id)).toEqual(['t01', 't02', 't03'])
-      expect(blocks.find((b) => b.id === 't03')?.check).toBeNull()
-      const msg = h.sent.at(-1) ?? ''
-      expect(msg).toContain('t03 — Endpoint de salud')
-      expect(msg).toContain('pendiente')
-      expect(msg).toContain('/pair:design save')
-    } finally {
-      h.dispose()
-    }
-  })
-
-  test('con por_tarea avisa que el Check: se guarda antes de trabajar la hoja', async () => {
-    const h = harness({ sesion: 'por_tarea' })
-    try {
-      await h.run('pair:start', '1')
-      await h.run('pair:change', 'menor "Endpoint de salud"')
-      const msg = h.sent.at(-1) ?? ''
-      expect(msg).toContain('antes de trabajar la hoja')
-    } finally {
-      h.dispose()
-    }
-  })
-
-  test('sin título no toca la WBS', async () => {
-    const h = harness({ sesion: 'por_hito' })
-    try {
-      await h.run('pair:start', '1')
-      const before = wbsText(h.root)
-      await h.run('pair:change', 'menor')
-      expect(wbsText(h.root)).toBe(before)
-      expect(h.notes.at(-1)?.type).toBe('error')
-      expect(h.notes.at(-1)?.message).toContain('/pair:change menor')
-    } finally {
-      h.dispose()
-    }
-  })
-
-  test('mayor sigue siendo cambio de alcance y no toca la WBS', async () => {
-    const h = harness({ sesion: 'por_hito' })
-    try {
-      await h.run('pair:start', '1')
-      const before = wbsText(h.root)
-      await h.run('pair:change', 'mayor')
-      expect(wbsText(h.root)).toBe(before)
-      expect(h.sent.at(-1)).toContain('cambio de alcance')
     } finally {
       h.dispose()
     }

@@ -3,20 +3,14 @@ import type {
   ExtensionCommandContext,
 } from '@earendil-works/pi-coding-agent'
 
-import type { Implementador } from '../config.ts'
 import type { PairSessionState } from '../state.ts'
 
-import { enableNavigatorMode } from '../blocking.ts'
 import {
-  changeMajorMessage,
-  changeMinorMessage,
   hydrationMessage,
-  iaImplementLeafMessage,
   leafAnnounceMessage,
 } from '../protocol.ts'
 import {
   type MilestoneFile,
-  addLeafToMilestone,
   findActiveMilestoneFile,
   findLeafByIdInFile,
   readMilestoneFiles,
@@ -36,7 +30,6 @@ export function registerMilestoneCommands(
 ): void {
   registerStartCommand(pi, state)
   registerTaskCommand(pi, state)
-  registerChangeCommand(pi, state)
 }
 
 function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
@@ -106,11 +99,9 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
       // Disposable sessions: every /pair:start resets protocol state.
       state.milestone = { number: mf.number, title: mf.title }
       state.currentLeafId = null
-      state.leafImplementer = new Map()
-      const navigatorActive = cfg.config.implementador === 'humano'
       const nextLeaf = pendingLeaves(milestone).find((l) => l.id !== null)
-      // The design is hydrated per leaf, in both modes: only this leaf's block
-      // enters, never the whole `## Diseño` section (S6).
+      // The design is hydrated per leaf, in both granularities: only this
+      // leaf's block enters, never the whole `## Diseño` section (S6).
       const leaf =
         nextLeaf && nextLeaf.id
           ? {
@@ -119,7 +110,6 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
               block: designBlockOf(mf.doc, nextLeaf.id),
             }
           : null
-      if (navigatorActive) enableNavigatorMode(pi, state.navigator)
       pi.setSessionName(`Pair — Hito: ${mf.title}`)
       pi.sendUserMessage(
         hydrationMessage({
@@ -131,12 +121,6 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
           looseDesignText:
             milestone.looseDesignText === '' ? null : milestone.looseDesignText,
         }),
-      )
-      ctx.ui.notify(
-        navigatorActive
-          ? 'Modo navegador activo: edición bloqueada por el harness. Delegación puntual: /pair:delegate on.'
-          : 'Modo implementador IA activo.',
-        'info',
       )
     },
   })
@@ -176,92 +160,17 @@ function registerTaskCommand(pi: ExtensionAPI, state: PairSessionState): void {
         ctx.ui.notify(
           leaf
             ? 'La hoja no tiene ID; corregila con /pair:wbs (se auto-asignan al agregar tareas).'
-            : 'No quedan hojas pendientes en este hito. Cerralo con /pair:milestone-close.',
+            : 'No quedan hojas pendientes en este hito: la última hoja lo cerró con /pair:done.',
           leaf ? 'error' : 'info',
         )
         return
       }
-      // Implementer bookkeeping: a pending delegation marks this leaf as IA's.
-      const implementer: Implementador = state.delegationArmed
-        ? 'ia'
-        : cfg.config.implementador
-      state.delegationArmed = false
-      state.leafImplementer.set(leaf.id, implementer)
       state.currentLeafId = leaf.id
-      if (implementer === 'humano') enableNavigatorMode(pi, state.navigator)
       // The next block is loaded on demand, when this leaf becomes current.
       const block = designBlockOf(mf.doc, leaf.id)
-      if (implementer === 'ia') {
-        pi.sendUserMessage(
-          iaImplementLeafMessage(leaf.id, leaf.title, block, leaf.done),
-        )
-      } else {
-        pi.sendUserMessage(
-          leafAnnounceMessage(leaf.id, leaf.title, block, leaf.done),
-        )
-      }
-    },
-  })
-}
-
-function registerChangeCommand(
-  pi: ExtensionAPI,
-  state: PairSessionState,
-): void {
-  pi.registerCommand('pair:change', {
-    description:
-      'Pair gestión de cambios: menor (en caliente) o mayor (alcance)',
-    getArgumentCompletions: (prefix: string) => {
-      const options = ['menor', 'mayor']
-      const hits = options.filter((o) => o.startsWith(prefix))
-      return hits.length > 0
-        ? hits.map((value) => ({ value, label: value }))
-        : null
-    },
-    handler: async (args: string, ctx: ExtensionCommandContext) => {
-      const [kind, ...rest] = args.trim().split(/\s+/u)
-      if (kind !== 'menor') {
-        // "mayor" or no kind: treat as major scope change guidance.
-        pi.sendUserMessage(changeMajorMessage())
-        return
-      }
-      const cfg = requireConfig(ctx)
-      if (!cfg) return
-      const mf = findActiveMilestoneFile(ctx.cwd, state.milestone)
-      const milestone = mf?.doc.milestones[0]
-      if (!mf || !milestone || milestone.number === null) {
-        ctx.ui.notify(
-          'Un cambio menor necesita un hito activo con número (/pair:start). Si el cambio no puede esperar al hito siguiente, es cambio mayor.',
-          'error',
-        )
-        return
-      }
-      const title = unquote(rest.join(' '))
-      if (title === '') {
-        ctx.ui.notify(
-          'Formato: /pair:change menor "Título de la hoja". El título no lleva check: el comando le crea su bloque ### tNN en ## Diseño con el Check: pendiente.',
-          'error',
-        )
-        return
-      }
-      const result = addLeafToMilestone(ctx.cwd, milestone.number, title)
-      if (!result.ok) {
-        ctx.ui.notify(result.error, 'error')
-        return
-      }
       pi.sendUserMessage(
-        changeMinorMessage(
-          result.id,
-          title,
-          milestone.title,
-          cfg.config.sesion,
-        ),
+        leafAnnounceMessage(leaf.id, leaf.title, block, leaf.done),
       )
     },
   })
-}
-
-/** `/pair:change menor "Título"` may arrive with the quotes typed. */
-function unquote(raw: string): string {
-  return raw.replace(/^"(.*)"$/u, '$1').trim()
 }

@@ -4,9 +4,8 @@ import type { WbsDesignBlock } from './wbs-design.ts'
 
 import { DEFAULT_CONFIG } from './config.ts'
 import {
-  changeMinorMessage,
   hydrationMessage,
-  iaImplementLeafMessage,
+  leafAddedMessage,
   leafAnnounceMessage,
   milestoneCloseMessage,
 } from './protocol-impl.ts'
@@ -32,10 +31,8 @@ describe('Arranque de hito: estado, no reglas', () => {
     { id: 't02', title: 'Login', done: false },
     { id: 't03', title: 'Logout', done: false },
   ]
-  const iaConfig = {
-    ...DEFAULT_CONFIG,
-    implementador: 'ia' as const,
-  }
+  // por_hito is what these hydration cases cover; the default is por_tarea.
+  const hitoConfig = { ...DEFAULT_CONFIG, sesion: 'por_hito' as const }
   const leaf = { id: 't02', title: 'Login', block: loginBlock }
   const base = {
     milestoneTitle: 'Autenticación',
@@ -45,7 +42,7 @@ describe('Arranque de hito: estado, no reglas', () => {
   }
 
   test('el arranque no repite las reglas que ya viven en la skill', () => {
-    const msg = hydrationMessage({ ...base, config: iaConfig })
+    const msg = hydrationMessage({ ...base, config: hitoConfig })
     expect(msg).not.toContain('Modo navegador ACTIVO')
     expect(msg).not.toContain('tenés prohibido modificar código')
     expect(msg).not.toContain('no reabrís debates')
@@ -53,15 +50,17 @@ describe('Arranque de hito: estado, no reglas', () => {
   })
 
   test('el arranque lleva el estado volátil: hito, config y conteo', () => {
-    const msg = hydrationMessage({ ...base, config: iaConfig })
+    const msg = hydrationMessage({ ...base, config: hitoConfig })
     expect(msg).toContain('Hito actual: "Autenticación"')
     expect(msg).toContain('2 de 3 hojas pendientes')
-    expect(msg).toContain('implementador=ia')
+    expect(msg).toContain('commit=por_tarea/auto')
+    expect(msg).toContain('push=por_tarea/auto')
     expect(msg).toContain('sesion=por_hito')
+    expect(msg).not.toContain('implementador')
   })
 
   test('por_hito indexa las hojas con id, título y estado, sin check', () => {
-    const msg = hydrationMessage({ ...base, config: iaConfig })
+    const msg = hydrationMessage({ ...base, config: hitoConfig })
     expect(msg).toContain('- [x] t01 — Modelo de usuario')
     expect(msg).toContain('- [ ] t02 — Login')
     expect(msg).toContain('- [ ] t03 — Logout')
@@ -74,7 +73,7 @@ describe('Arranque de hito: estado, no reglas', () => {
   test('por_hito carga solo el bloque de la hoja en curso, nunca la sección', () => {
     const msg = hydrationMessage({
       ...base,
-      config: iaConfig,
+      config: hitoConfig,
       context: '**Por qué este hito primero.** Hay un riesgo que ordena.',
     })
     expect(msg).toContain('Contexto del hito:')
@@ -91,7 +90,7 @@ describe('Arranque de hito: estado, no reglas', () => {
   test('por_tarea no indexa el hito: la sesión es esa hoja', () => {
     const msg = hydrationMessage({
       ...base,
-      config: { ...iaConfig, sesion: 'por_tarea' },
+      config: { ...hitoConfig, sesion: 'por_tarea' },
     })
     expect(msg).not.toContain('Hojas del hito')
     expect(msg).not.toContain('t01')
@@ -103,7 +102,7 @@ describe('Arranque de hito: estado, no reglas', () => {
   test('por_tarea anuncia la hoja y propone los pasos de la hoja', () => {
     const msg = hydrationMessage({
       ...base,
-      config: { ...iaConfig, sesion: 'por_tarea' },
+      config: { ...hitoConfig, sesion: 'por_tarea' },
     })
     expect(msg).toContain('pasos de la hoja')
     expect(msg).toContain('no los persistas')
@@ -114,7 +113,7 @@ describe('Arranque de hito: estado, no reglas', () => {
     for (const block of [null, pendingBlock]) {
       const msg = hydrationMessage({
         ...base,
-        config: iaConfig,
+        config: hitoConfig,
         leaf: { id: 't03', title: 'Logout', block },
       })
       expect(msg).toContain('Hoja en curso: t03 — Logout')
@@ -127,7 +126,7 @@ describe('Arranque de hito: estado, no reglas', () => {
   test('el texto suelto bajo ## Diseño se avisa en una línea y no se carga', () => {
     const msg = hydrationMessage({
       ...base,
-      config: iaConfig,
+      config: hitoConfig,
       looseDesignText: 'Notas viejas sobre autenticación\n\nmás texto',
     })
     expect(msg).toContain('texto fuera de un bloque ### tNN')
@@ -137,7 +136,7 @@ describe('Arranque de hito: estado, no reglas', () => {
   })
 
   test('sin texto suelto no hay warning', () => {
-    const msg = hydrationMessage({ ...base, config: iaConfig })
+    const msg = hydrationMessage({ ...base, config: hitoConfig })
     expect(msg).not.toContain('texto fuera de un bloque')
   })
 })
@@ -158,11 +157,13 @@ describe('Cierre de hito y cambios menores', () => {
     expect(msg).not.toContain('Nota de Diseño del Hito')
   })
 
-  test('la implementación IA apunta al bloque de la hoja', () => {
-    const msg = iaImplementLeafMessage('t02', 'Login', loginBlock)
+  test('el anuncio acepta la delegación en lenguaje natural', () => {
+    const msg = leafAnnounceMessage('t02', 'Login', loginBlock)
     expect(msg).toContain('Check: el formulario guarda')
     expect(msg).toContain('bloque de diseño de la hoja')
-    expect(msg).not.toContain('Nota de Diseño del Hito')
+    expect(msg).toContain('Si te delega la hoja en lenguaje natural')
+    expect(msg).toContain('/pair:review')
+    expect(msg).not.toContain('/pair:delegate')
   })
 
   test('la hoja ya completada se anuncia con su estado', () => {
@@ -178,8 +179,8 @@ describe('Cierre de hito y cambios menores', () => {
     expect(msg).not.toContain('### t02')
   })
 
-  test('el cambio menor deja el Check: pendiente de /pair:design save', () => {
-    const msg = changeMinorMessage(
+  test('la hoja agregada deja el Check: pendiente de /pair:design save', () => {
+    const msg = leafAddedMessage(
       't05',
       'Endpoint de salud',
       'API',
@@ -192,7 +193,7 @@ describe('Cierre de hito y cambios menores', () => {
   })
 
   test('con por_tarea el check pendiente se guarda antes de trabajar la hoja', () => {
-    const msg = changeMinorMessage(
+    const msg = leafAddedMessage(
       't05',
       'Endpoint de salud',
       'API',

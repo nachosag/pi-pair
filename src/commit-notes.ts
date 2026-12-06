@@ -11,9 +11,9 @@ import {
 } from './git.ts'
 
 /**
- * Git notes for the close commands (/pair:done, /pair:milestone-close) and for
- * the explicit phase saves (/pair:prd save, /pair:wbs save, /pair:design
- * save).
+ * Git notes for the close command (/pair:done, which also closes the milestone
+ * when the leaf was the last pending one) and for the explicit phase saves
+ * (/pair:prd save, /pair:wbs save, /pair:design save).
  *
  * A close can produce two commits: the work, and the protocol docs (`.pair/`:
  * PRD, WBS, config), which are documents rather than implementation — a code

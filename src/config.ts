@@ -1,14 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-export type Implementador = 'humano' | 'ia'
 export type Frecuencia = 'por_tarea' | 'por_hito'
 export type ModoCommit = 'auto' | 'manual' | 'off'
 export type ModoPush = 'auto' | 'manual' | 'off'
 export type Sesion = 'por_hito' | 'por_tarea'
 
 export interface PairConfig {
-  implementador: Implementador
   frecuencia_commit: Frecuencia
   modo_commit: ModoCommit
   frecuencia_push: Frecuencia
@@ -17,12 +15,11 @@ export interface PairConfig {
 }
 
 export const DEFAULT_CONFIG: PairConfig = {
-  implementador: 'humano',
   frecuencia_commit: 'por_tarea',
   modo_commit: 'auto',
   frecuencia_push: 'por_tarea',
-  modo_push: 'off',
-  sesion: 'por_hito',
+  modo_push: 'auto',
+  sesion: 'por_tarea',
 }
 
 export const PAIR_DIR = '.pair'
@@ -41,7 +38,6 @@ export const PAIR_PRD_DIR = `${PAIR_DIR}/${PRD_DIR}`
 export const PAIR_WBS_DIR = `${PAIR_DIR}/${WBS_DIR}`
 
 const ALLOWED: Record<keyof PairConfig, readonly string[]> = {
-  implementador: ['humano', 'ia'],
   frecuencia_commit: ['por_tarea', 'por_hito'],
   modo_commit: ['auto', 'manual', 'off'],
   frecuencia_push: ['por_tarea', 'por_hito'],
@@ -50,27 +46,6 @@ const ALLOWED: Record<keyof PairConfig, readonly string[]> = {
 }
 
 const CONFIG_KEYS = Object.keys(ALLOWED) as (keyof PairConfig)[]
-
-/**
- * Shorthands accepted only on the command line (never in .pair/config.json):
- * each one expands in place to a full preset of the configurable keys.
- */
-const COMBOS: Record<string, Partial<PairConfig>> = {
-  humano: {
-    implementador: 'humano',
-    frecuencia_commit: 'por_tarea',
-    frecuencia_push: 'por_tarea',
-    sesion: 'por_tarea',
-  },
-  ia: {
-    implementador: 'ia',
-    frecuencia_commit: 'por_hito',
-    frecuencia_push: 'por_hito',
-    sesion: 'por_hito',
-  },
-}
-
-const COMBO_OPTIONS = Object.keys(COMBOS)
 
 export function configPath(root: string): string {
   return path.join(root, PAIR_DIR, CONFIG_FILE)
@@ -129,6 +104,10 @@ export type LoadResult =
  * Load .pair/config.json. A missing file is not an error: the caller falls back
  * to DEFAULT_CONFIG. A present-but-invalid file is an error so the human fixes
  * it instead of Pair silently running on guesses.
+ *
+ * Unknown keys are ignored on purpose: a config written by an older version
+ * still carries keys this version removed (`implementador`, `combo`) and has to
+ * keep loading, with whatever it omits taking the current defaults.
  */
 export function loadConfig(root: string): LoadResult {
   const file = configPath(root)
@@ -161,12 +140,6 @@ export function loadConfig(root: string): LoadResult {
     }
     setKey(config, key, value as PairConfig[typeof key])
   }
-  const unknownKeys = Object.keys(record).filter(
-    (k) => !CONFIG_KEYS.includes(k as keyof PairConfig),
-  )
-  for (const key of unknownKeys) {
-    errors.push(`clave desconocida: ${key}`)
-  }
   if (errors.length > 0) return { ok: false, errors }
   return { ok: true, config, explicit: true }
 }
@@ -195,17 +168,6 @@ export function applyConfigArgs(base: PairConfig, args: string[]): LoadResult {
     }
     const rawKey = arg.slice(0, eq)
     const value = arg.slice(eq + 1)
-    if (rawKey === 'combo') {
-      const combo = COMBOS[value]
-      if (combo === undefined) {
-        errors.push(
-          `combo debe ser uno de: ${COMBO_OPTIONS.join(' | ')} (recibí ${JSON.stringify(value)})`,
-        )
-        continue
-      }
-      Object.assign(config, combo)
-      continue
-    }
     const key = rawKey as keyof PairConfig
     if (!CONFIG_KEYS.includes(key)) {
       errors.push(

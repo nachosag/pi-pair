@@ -14,7 +14,6 @@ import type { WbsDesignBlock } from './wbs-design.ts'
 
 function configLine(config: PairConfig): string {
   return [
-    `implementador=${config.implementador}`,
     `commit=${config.frecuencia_commit}/${config.modo_commit}`,
     `push=${config.frecuencia_push}/${config.modo_push}`,
     `sesion=${config.sesion}`,
@@ -127,23 +126,7 @@ export function leafAnnounceMessage(
     '',
     readyBlock(block) ?? NO_DESIGN,
     '',
-    'El humano implementa y vos navegás: contestá lo que pregunta y no adelantes pasos. El contrato es el bloque de diseño de la hoja. Puerta de calidad: /pair:review.',
-  ].join('\n')
-}
-
-export function iaImplementLeafMessage(
-  leafId: string,
-  leafTitle: string,
-  block: WbsDesignBlock | null,
-  done = false,
-): string {
-  return [
-    '[Pair — implementación IA]',
-    `Hoja en curso: ${leafLine(leafId, leafTitle, done)}`,
-    '',
-    readyBlock(block) ?? NO_DESIGN,
-    '',
-    'Modo implementador IA: implementás exclusivamente esta hoja, con el bloque de diseño de la hoja como contrato. Cambio acotado, sin extras. Cuando terminés, avisá para que el humano la revise (la revisión es de él: /pair:review).',
+    'El humano implementa y vos navegás: contestá lo que pregunta y no adelantes pasos. Si te delega la hoja en lenguaje natural, la implementás vos con el bloque de diseño de la hoja como contrato: cambio acotado, sin extras, y después la revisa él (/pair:review). Puerta de calidad: /pair:review.',
   ].join('\n')
 }
 
@@ -156,12 +139,12 @@ export function milestoneCloseMessage(
     `"${milestoneTitle}" tiene sus ${leafCount} hojas completas.`,
     '',
     'Verificación rápida de integración del conjunto: ejecutá los checks del proyecto (build, tests) y repasá que las hojas del hito funcionen juntas. Reportá el resultado.',
-    'Si algo falla, proponé la corrección — sin editar código si el implementador es el humano.',
+    'Si algo falla, proponé la corrección: el ajuste lo hace quien implementó la hoja.',
     'La WBS es incremental: el próximo hito todavía no está desglosado. Abrí una sesión nueva y desglosalo con /pair:wbs (Fase 2); después diseñalo con /pair:design (Fase 3 obligatoria: ninguna hoja arranca sin su bloque con Check:) y recién ahí arrancá con /pair:start.',
   ].join('\n')
 }
 
-export function changeMinorMessage(
+export function leafAddedMessage(
   id: string,
   title: string,
   milestoneTitle: string,
@@ -172,22 +155,10 @@ export function changeMinorMessage(
       ? 'El cambio no se cierra hasta guardar un Check: de un renglón con /pair:design save; el diseño del hito queda completo antes de la Fase 4.'
       : 'El cambio no se cierra hasta guardar un Check: de un renglón con /pair:design save, antes de trabajar la hoja.'
   return [
-    '[Pair — cambio menor, en caliente]',
+    '[Pair — hoja agregada]',
     `Nueva hoja ${id} — ${title} agregada al hito "${milestoneTitle}" con estado pendiente, y su bloque ### ${id} creado en ## Diseño con el Check: pendiente.`,
     '',
     when,
     'Una parte propuso, la otra validó, se agregó a la WBS y se continúa en la misma sesión.',
-  ].join('\n')
-}
-
-export function changeMajorMessage(): string {
-  return [
-    '[Pair — cambio mayor: cambio de alcance]',
-    'No se fuerza dentro de la sesión de implementación actual. Se dispara una mini-iteración:',
-    '1. Actualizá el PRD (.pair/prd/) con la ampliación o modificación de alcance.',
-    '2. En una sesión limpia, agregá los nuevos hitos correspondientes a la WBS (.pair/wbs/).',
-    '3. Retomá el ciclo por hito (Fases 3 y 4): /pair:design y /pair:start en sesiones nuevas.',
-    '',
-    'Si el cambio puede esperar, anotalo y cerrá primero el trabajo en curso.',
   ].join('\n')
 }
