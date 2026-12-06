@@ -86,7 +86,7 @@ are separate later work.
 - **R2-001** (readability, src/commands/quality.ts:152): the non-close branch
   recomputes the remaining-leaf count inline (`pendingLeaves(milestone).length
   - 1`), duplicating the arithmetic bound to `closesMilestone` two sites must
-  keep in sync.
+    keep in sync.
 - **R2-002** (readability, src/commands/quality.ts:136): the two back-to-back
   `closeGitNotes` calls (por_tarea, then por_hito) read as "always two
   commits"; add a comment saying config gating decides which fires.

@@ -80,12 +80,10 @@ export function designSavedMessage(
 
 /**
  * The cross review, message-neutral: the harness does not track who implemented
- * each leaf, so the rule is the protocol's — whoever did not implement reviews.
+ * each leaf, so the rule is the protocol's — whoever did not implement
+ * reviews.
  */
-export function reviewCrossMessage(
-  leafId: string,
-  leafTitle: string,
-): string {
+export function reviewCrossMessage(leafId: string, leafTitle: string): string {
   return [
     `[Pair — review cruzado]`,
     `Hoja ${leafId} — ${leafTitle}. El review es de quien no implementó: si la implementaste vos, pedí el review; si la implementó la otra parte, revisá vos.`,

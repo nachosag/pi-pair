@@ -18,7 +18,7 @@ para una unidad de corrección posterior. Decisión del humano (2026-12-06):
   `currentLeafId` es `null` y `l.id === null` matchea. Hidrata con id `null` y el
   `save` falla con «La hoja null no tiene su bloque con un Check:».
 - **R3-3** — `src/commands/milestone.ts:239-246`. `/pair:change menor "Título" ::
-  check` (formato viejo) se acepta en silencio: `unquote` solo saca comillas
+check` (formato viejo) se acepta en silencio: `unquote` solo saca comillas
   balanceadas, el título se vuelve `"Título" :: check` y el check queda doblado
   en la hoja y en el heading del bloque, sin error ni warning de migración.
 - **R3-4 / R2-01** — `src/store-design.ts:52-74`. `noteGate` usa `body.at(at)`

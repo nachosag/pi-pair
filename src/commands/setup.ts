@@ -14,7 +14,11 @@ import {
   loadConfig,
   saveConfig,
 } from '../config.ts'
-import { leafAddedMessage, prdPhaseMessage, wbsPhaseMessage } from '../protocol.ts'
+import {
+  leafAddedMessage,
+  prdPhaseMessage,
+  wbsPhaseMessage,
+} from '../protocol.ts'
 import {
   addLeafToMilestone,
   currentMilestoneFile,
@@ -197,12 +201,7 @@ export function registerSetupCommands(
           return
         }
         pi.sendUserMessage(
-          leafAddedMessage(
-            result.id,
-            title,
-            target.title,
-            cfg.config.sesion,
-          ),
+          leafAddedMessage(result.id, title, target.title, cfg.config.sesion),
         )
         return
       }

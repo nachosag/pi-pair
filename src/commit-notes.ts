@@ -117,8 +117,10 @@ export async function commitDocsNow(
   return push === '' ? report.note : `${report.note} ${push}`
 }
 
-/** Push per modo_push. `off` returns no note: the human decides when to
- * publish. `auto` is the default. */
+/**
+ * Push per modo_push. `off` returns no note: the human decides when to publish.
+ * `auto` is the default.
+ */
 async function pushPerMode(
   ctx: ExtensionCommandContext,
   modo: ModoPush,

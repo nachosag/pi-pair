@@ -180,12 +180,7 @@ describe('Cierre de hito y cambios menores', () => {
   })
 
   test('la hoja agregada deja el Check: pendiente de /pair:design save', () => {
-    const msg = leafAddedMessage(
-      't05',
-      'Endpoint de salud',
-      'API',
-      'por_hito',
-    )
+    const msg = leafAddedMessage('t05', 'Endpoint de salud', 'API', 'por_hito')
     expect(msg).toContain('t05 — Endpoint de salud')
     expect(msg).toContain('pendiente')
     expect(msg).toContain('/pair:design save')
@@ -193,12 +188,7 @@ describe('Cierre de hito y cambios menores', () => {
   })
 
   test('con por_tarea el check pendiente se guarda antes de trabajar la hoja', () => {
-    const msg = leafAddedMessage(
-      't05',
-      'Endpoint de salud',
-      'API',
-      'por_tarea',
-    )
+    const msg = leafAddedMessage('t05', 'Endpoint de salud', 'API', 'por_tarea')
     expect(msg).toContain('antes de trabajar la hoja')
   })
 })
