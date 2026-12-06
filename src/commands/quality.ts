@@ -19,7 +19,12 @@ import {
   findLeafByIdInFile,
   markLeafDoneInMilestone,
 } from '../store.ts'
-import { type WbsDoc, type WbsLeaf, pendingLeaves } from '../wbs.ts'
+import {
+  type WbsDoc,
+  type WbsLeaf,
+  leafHasCheck,
+  pendingLeaves,
+} from '../wbs.ts'
 import { requireConfig } from './setup.ts'
 
 function resolveLeaf(
@@ -101,6 +106,16 @@ export function registerQualityCommands(
       }
       if (leaf.done) {
         ctx.ui.notify(`La hoja ${leaf.id} ya estaba completada.`, 'error')
+        return
+      }
+      // S2: the leaf closes with its design block and its Check:. The harness
+      // cannot judge the check semantically; having the block and the one-line
+      // Check: is the gate.
+      if (!leafHasCheck(mf.doc, leaf.id)) {
+        ctx.ui.notify(
+          `La hoja ${leaf.id} no tiene su bloque de diseño con Check: en ## Diseño, así que no se cierra: pedí /pair:design y guardá el bloque con /pair:design save.`,
+          'error',
+        )
         return
       }
       const result = markLeafDoneInMilestone(

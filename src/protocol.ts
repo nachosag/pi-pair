@@ -1,116 +1,15 @@
-import type { PairConfig, Sesion } from './config.ts'
+import type { Sesion } from './config.ts'
 
 /**
- * Runtime protocol messages. They speak Spanish because the Pair spec
+ * Protocol messages for the phases that do not run a leaf (Fase 1 to Fase 3)
+ * plus the review lenses. They speak Spanish because the Pair spec
  * (workflow.md) is Spanish and these texts quote its rules verbatim; they are
  * model-facing protocol, not code.
- */
-
-function configLine(config: PairConfig): string {
-  return [
-    `implementador=${config.implementador}`,
-    `commit=${config.frecuencia_commit}/${config.modo_commit}`,
-    `push=${config.frecuencia_push}/${config.modo_push}`,
-    `sesion=${config.sesion}`,
-  ].join(', ')
-}
-
-/**
- * Session hydration for /pair:start. It carries volatile state only: which
- * milestone, its prose context, the leaves as a one-line index with their
- * checks, the active config, the design note and (with sesion=por_tarea) the
- * leaf of this session. The protocol rules live in skills/pair/SKILL.md, which
- * Pi loads on every /pair:* command: repeating them here doubled the prompt and
- * turned the kickoff into a wall of text.
  *
- * The closing instruction is the point of the format: the session answers which
- * leaf is today's and stops. Explaining the mechanism up front is the tutor the
- * protocol exists to avoid.
+ * The Fase 4 messages (hydration, leaf announce and closes) live in
+ * ./protocol-impl.ts and are re-exported here, so callers and tests keep a
+ * single `./protocol.ts` import.
  */
-export function hydrationMessage(opts: {
-  config: PairConfig
-  milestoneTitle: string
-  context?: string
-  leaves: {
-    id: string | null
-    title: string
-    check: string | null
-    done: boolean
-  }[]
-  designNote: string | null
-  sessionLeaf?: { id: string; title: string; check: string | null } | null
-}): string {
-  const pending = opts.leaves.filter((l) => !l.done).length
-  const blocks = [
-    '[Pair — arranque de hito]',
-    `Hito actual: "${opts.milestoneTitle}" (${pending} de ${opts.leaves.length} hojas pendientes).`,
-    '',
-    `Configuración activa: ${configLine(opts.config)}.`,
-    '',
-    opts.designNote
-      ? `Nota de Diseño del Hito:\n\n${opts.designNote}`
-      : 'Sin Nota de Diseño del Hito: el contrato es la hoja de la WBS y su check.',
-  ]
-  if (opts.context !== undefined && opts.context.trim() !== '') {
-    blocks.push('', 'Contexto del hito:', '', opts.context.trim())
-  }
-  if (opts.sessionLeaf) {
-    blocks.push('', `Hoy: ${opts.sessionLeaf.id} — ${opts.sessionLeaf.title}`)
-    if (opts.sessionLeaf.check) {
-      blocks.push(`Listo cuando: ${opts.sessionLeaf.check}`)
-    }
-    blocks.push(
-      '',
-      'Arranque: decí en una línea qué se hace hoy y esperá. El humano trabaja y pregunta; no expliques el mecanismo, no propongas un plan ni adelantes los pasos siguientes.',
-    )
-  } else {
-    blocks.push(
-      '',
-      'Arranque: decí en una línea por dónde arranca el hito y esperá. El humano trabaja y pregunta; no expliques el mecanismo ni propongas un plan.',
-    )
-  }
-  blocks.push(
-    '',
-    'Hojas del hito (una con /pair:task tNN):',
-    '',
-    ...opts.leaves.map(
-      (l) =>
-        `- [${l.done ? 'x' : ' '}] ${l.id ?? 's/ID'} — ${l.title}${l.check ? ` · ${l.check}` : ''}`,
-    ),
-  )
-  return blocks.join('\n')
-}
-
-export function leafAnnounceMessage(
-  leafId: string,
-  leafTitle: string,
-  check: string | null,
-): string {
-  const lines = ['[Pair — hoja en curso]', `${leafId} — ${leafTitle}`]
-  if (check) lines.push(`Listo cuando: ${check}`)
-  lines.push(
-    '',
-    'El humano implementa y vos navegás: contestá lo que pregunta y no adelantes pasos. Si hay Nota de Diseño del Hito, manda la nota; si no, la hoja y su check. Puerta de calidad: /pair:review.',
-  )
-  return lines.join('\n')
-}
-
-export function iaImplementLeafMessage(
-  leafId: string,
-  leafTitle: string,
-  check: string | null,
-): string {
-  const lines = [
-    '[Pair — implementación IA]',
-    `Hoja en curso: ${leafId} — ${leafTitle}`,
-  ]
-  if (check) lines.push(`Listo cuando: ${check}`)
-  lines.push(
-    '',
-    'Modo implementador IA: implementás exclusivamente esta hoja. Cambio acotado, sin extras: si hay Nota de Diseño del Hito es el contrato, si no la hoja y su check. Cuando terminés, avisá para que el humano la revise (la revisión es de él: /pair:review).',
-  )
-  return lines.join('\n')
-}
 
 export function designPhaseMessage(opts: {
   milestoneTitle: string
@@ -173,7 +72,7 @@ export function designSavedMessage(
     '[Pair — Nota de Diseño guardada]',
     `La Nota de Diseño del Hito "${milestoneTitle}" quedó persistida como sección '## Diseño' en ${fileName}.`,
     '',
-    'Es el contrato técnico de la Fase 4: abrí la sesión de implementación con /pair:start; la nota se carga con el hito y el review la verifica.',
+    'Es el contrato técnico de la Fase 4: abrí la sesión de implementación con /pair:start; cada arranque carga el bloque de la hoja en curso. El review lo verifica.',
   ]
   if (gitNote) lines.push('', `Git: ${gitNote}`)
   return lines.join('\n')
@@ -191,7 +90,7 @@ export function reviewHumanImplementedMessage(
     '1. Cumplimiento exacto de la tarea según la WBS.',
     '2. Lógica y posibles bugs.',
     '3. Compilación sin errores ni warnings (ejecutá los checks del proyecto).',
-    '4. Adherencia a la Nota de Diseño del Hito, si existe; si no hay nota, que el cambio no se escape del alcance de la hoja.',
+    '4. Adherencia al bloque de diseño de la hoja; el resto del diseño del hito no se precarga: consultalo bajo demanda si la revisión lo necesita.',
     '',
     'Regla anti-fricción: no reabrís debates de diseño ya resueltos en la Fase 3. Una posible mejora de diseño nueva se menciona como observación menor, sin frenar la tarea ni cambiar el contrato en caliente (salvo bloqueo técnico real).',
     '',
@@ -201,20 +100,6 @@ export function reviewHumanImplementedMessage(
 
 export function reviewAiImplementedNotice(leafId: string): string {
   return `La IA implementó la hoja ${leafId}, así que la revisión es tuya: inspeccioná el cambio acotado (git diff) y pedí ajustes en la conversación, o cerrá con /pair:done ${leafId}.`
-}
-
-export function milestoneCloseMessage(
-  milestoneTitle: string,
-  leafCount: number,
-): string {
-  return [
-    '[Pair — cierre de hito]',
-    `"${milestoneTitle}" tiene sus ${leafCount} hojas completas.`,
-    '',
-    'Verificación rápida de integración del conjunto: ejecutá los checks del proyecto (build, tests) y repasá que las hojas del hito funcionen juntas. Reportá el resultado.',
-    'Si algo falla, proponé la corrección — sin editar código si el implementador es el humano.',
-    'La WBS es incremental: el próximo hito todavía no está desglosado. Abrí una sesión nueva y desglosalo con /pair:wbs (Fase 2); después arrancá con /pair:start. La Fase 3 (/pair:design) es opcional: pasá por ahí solo si el hito tiene decisiones técnicas abiertas.',
-  ].join('\n')
 }
 
 export function prdPhaseMessage(hasPrd: boolean, iaDrafts: boolean): string {
@@ -253,13 +138,14 @@ export function wbsPhaseMessage(hasPrd: boolean, window = 1): string {
     `- Desglose incremental (rolling wave): no generás todos los hitos de una. Desglosás el hito que se va a trabajar ahora. ${horizon} El horizonte grueso vive en el PRD, no en la WBS.`,
     '- Un hito entra en .pair/wbs/ recién cuando tiene hojas atómicas: no crees archivos de hito vacíos para reservar el nombre.',
     "- Cada archivo de hito abre con '## Hito N — nombre' (los sub-hitos son headings más profundos).",
-    "- Cada hoja es UNA línea: '- [ ] tNN — título · check'. El check responde hecho / no hecho y entra en un renglón.",
-    "- Una hoja sin check no es una hoja: el harness la rechaza. Un resultado verificable, un motivo para tocarse y un diff acotado salen solos de un check corto; si el título necesita un 'y', son dos hojas.",
-    "- El detalle técnico largo no va en la hoja: vive en la sección '## Diseño' del hito (Fase 3, /pair:design), que se carga entera una vez por sesión.",
-    '- El encabezado del hito es el único lugar con prosa: por qué este hito primero, qué NO entra, contexto mínimo. Es opcional y se carga al arrancar.',
-    '- Antes de aprobar la WBS, partí toda hoja cuyo check no entre en un renglón: se parte en Fase 2, no durante la ejecución.',
+    "- Cada hoja es UNA línea: '- [ ] tNN — título', imperativa y sin check: la hoja dice qué hacer y nada más.",
+    "- El Check: de cada hoja vive en su bloque de diseño bajo '## Diseño' (Fase 3, /pair:design): una línea que responde hecho / no hecho.",
+    "- Una hoja sin bloque de diseño con su Check: no se trabaja ni se cierra: el harness la rechaza. Un resultado verificable, un motivo para tocarse y un diff acotado salen solos; si el título necesita un 'y', son dos hojas.",
+    '- El detalle técnico largo no va en la hoja: vive en el bloque de diseño de esa hoja (Fase 3, /pair:design), que se carga por hoja al arrancar la Fase 4.',
+    '- El encabezado del hito es el único lugar con prosa: por qué este hito primero, qué NO entra, contexto mínimo. No es obligatorio y se carga al arrancar.',
+    '- Antes de aprobar el diseño (Fase 3), partí toda hoja cuyo Check: no entre en un renglón: se parte ahí, no durante la ejecución.',
     '- Solo las hojas se implementan; un hito se cierra cuando todas sus hojas están completas.',
-    '- Cada hoja se trabaja sin releer el PRD: alcanza con la hoja, su check, el encabezado del hito y la Nota de Diseño.',
+    '- Cada hoja se trabaja sin releer el PRD: alcanza con la hoja, su bloque de diseño y el encabezado del hito.',
   ]
   if (hasPrd) {
     lines.push(
@@ -270,28 +156,13 @@ export function wbsPhaseMessage(hasPrd: boolean, window = 1): string {
   return lines.join('\n')
 }
 
-export function changeMinorMessage(
-  title: string,
-  check: string,
-  id: string,
-  milestoneTitle: string,
-): string {
-  return [
-    '[Pair — cambio menor, en caliente]',
-    `Nueva hoja ${id} — ${title} · ${check} agregada al hito "${milestoneTitle}" con estado pendiente.`,
-    '',
-    'Procedimiento de cambio menor completado: una parte propuso, la otra validó, se agregó a la WBS y se continúa en la misma sesión. Seguimos con la ejecución.',
-  ].join('\n')
-}
-
-export function changeMajorMessage(): string {
-  return [
-    '[Pair — cambio mayor: cambio de alcance]',
-    'No se fuerza dentro de la sesión de implementación actual. Se dispara una mini-iteración:',
-    '1. Actualizá el PRD (.pair/prd/) con la ampliación o modificación de alcance.',
-    '2. En una sesión limpia, agregá los nuevos hitos correspondientes a la WBS (.pair/wbs/).',
-    '3. Retomá el ciclo por hito (Fases 3 y 4): /pair:design y /pair:start en sesiones nuevas.',
-    '',
-    'Si el cambio puede esperar, anotalo y cerrá primero el trabajo en curso.',
-  ].join('\n')
-}
+// The Fase 4 messages live in ./protocol-impl.ts to keep both modules under the
+// line cap; re-exported so every caller and test keeps one import.
+export {
+  changeMajorMessage,
+  changeMinorMessage,
+  hydrationMessage,
+  iaImplementLeafMessage,
+  leafAnnounceMessage,
+  milestoneCloseMessage,
+} from './protocol-impl.ts'

@@ -6,8 +6,10 @@
  *
  * - /pair:start with implementador=humano removes the edit tool (hard block)
  * - /pair:delegate on restores editing, off re-blocks
- * - /pair:done marks the leaf done in .pair/wbs/hito-01.md
- * - /pair:change menor appends a new leaf with the next id
+ * - /pair:done marks the leaf done in .pair/wbs/hito-01.md (it needs the leaf's
+ *   design block with its Check:, S2)
+ * - /pair:change menor appends a new leaf with the next id plus its pending
+ *   design block
  */
 import {
   DefaultResourceLoader,
@@ -45,7 +47,23 @@ try {
   fs.mkdirSync(path.join(cwd, '.pair', 'wbs'), { recursive: true })
   fs.writeFileSync(
     path.join(cwd, '.pair', 'wbs', 'hito-01.md'),
-    '## Hito 1 — Base\n\n- [ ] t01 — Sembrar repo\n- [ ] t02 — CI\n',
+    [
+      '## Hito 1 — Base',
+      '',
+      '- [ ] t01 — Sembrar repo',
+      '- [ ] t02 — CI',
+      '',
+      '## Diseño',
+      '',
+      '### t01 — Sembrar repo',
+      '',
+      'Check: la suite pasa',
+      '',
+      '### t02 — CI',
+      '',
+      'Check: el workflow corre',
+      '',
+    ].join('\n'),
   )
   fs.writeFileSync(path.join(cwd, '.pair', 'config.json'), '{}\n')
 
@@ -75,9 +93,7 @@ try {
   check('/pair:done marks t01 done in the WBS', wbs.includes('- [x] t01'))
   check('/pair:done leaves t02 pending', wbs.includes('- [ ] t02'))
 
-  await session.prompt(
-    '/pair:change menor Tarea nueva :: detalle libre de la hoja',
-  )
+  await session.prompt('/pair:change menor "Tarea nueva"')
   const wbs2 = fs.readFileSync(
     path.join(cwd, '.pair', 'wbs', 'hito-01.md'),
     'utf8',
@@ -87,8 +103,8 @@ try {
     wbs2.includes('- [ ] t03 — Tarea nueva'),
   )
   check(
-    '/pair:change menor keeps detail',
-    wbs2.includes('detalle libre de la hoja'),
+    '/pair:change menor opens the pending design block',
+    wbs2.includes('### t03 — Tarea nueva'),
   )
 
   process.exitCode = failures === 0 ? 0 : 1

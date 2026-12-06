@@ -16,6 +16,7 @@
 
 import type { WbsDesignBlock } from './wbs-design.ts'
 
+import { withPendingDesignBlock } from './wbs-add.ts'
 import {
   DESIGN_HEADING,
   LEAF_ID,
@@ -214,12 +215,11 @@ export function markLeafDone(
   return { ok: false, error: `No encontré la hoja ${id} en la WBS.` }
 }
 
-/** Append a one-line leaf under a milestone, after its last leaf. */
+/** Append a one-line leaf under a milestone and open its pending design block. */
 export function addLeaf(
   text: string,
   milestoneNumber: number,
   title: string,
-  check: string,
 ): { ok: true; text: string; id: string } | { ok: false; error: string } {
   const doc = parseWbs(text)
   const milestone = doc.milestones.find((m) => m.number === milestoneNumber)
@@ -229,7 +229,6 @@ export function addLeaf(
       error: `No encontré el Hito ${milestoneNumber} en la WBS.`,
     }
   const cleanTitle = title.replaceAll(/\s+/gu, ' ').trim()
-  const cleanCheck = check.replaceAll(/\s+/gu, ' ').trim()
   if (cleanTitle === '') {
     return { ok: false, error: 'La hoja necesita un título.' }
   }
@@ -239,21 +238,20 @@ export function addLeaf(
       error: 'El título no puede contener el separador " · ".',
     }
   }
-  if (cleanCheck === '') {
-    return {
-      ok: false,
-      error:
-        "La hoja necesita su check: el formato es '- [ ] tNN — título · check'.",
-    }
-  }
   const id = nextLeafId(text)
   const insertAt = Math.max(
     milestone.startLine + 1,
     ...milestone.leaves.map((l) => l.lineIndex + 1),
   )
   const lines = text.split('\n')
-  lines.splice(insertAt, 0, `- [ ] ${id} — ${cleanTitle} · ${cleanCheck}`)
-  return { ok: true, text: lines.join('\n'), id }
+  lines.splice(insertAt, 0, `- [ ] ${id} — ${cleanTitle}`)
+  // The new leaf line shifts everything below it, the milestone end included.
+  const range = {
+    startLine: milestone.startLine,
+    endLine: milestone.endLine + 1,
+  }
+  const out = withPendingDesignBlock(lines, range, id, cleanTitle).join('\n')
+  return { ok: true, text: out, id }
 }
 
 /** First milestone that still has pending leaves, for /pair:start without args. */

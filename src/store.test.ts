@@ -112,31 +112,27 @@ describe('leaf mutations sync the index', () => {
   test('addLeafToMilestone agrega hoja de una línea con id propio del archivo', () => {
     const root = tmpRoot()
     seedWbs(root)
-    const result = addLeafToMilestone(
-      root,
-      2,
-      'Endpoint de equipos',
-      'GET /equipos responde 200',
-    )
+    const result = addLeafToMilestone(root, 2, 'Endpoint de equipos')
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.id).toBe('t02')
     const text = fs.readFileSync(
       path.join(root, '.pair', 'wbs', 'hito-02.md'),
       'utf8',
     )
-    expect(text).toContain(
-      '- [ ] t02 — Endpoint de equipos · GET /equipos responde 200',
-    )
+    expect(text).toContain('- [ ] t02 — Endpoint de equipos')
+    // The check lives in the new leaf's design block, pending by design.
+    expect(text).toContain('### t02 — Endpoint de equipos')
+    expect(text).toContain('Check:')
   })
 
-  test('addLeafToMilestone rechaza una hoja sin check y no escribe', () => {
+  test('addLeafToMilestone rechaza una hoja sin título y no escribe', () => {
     const root = tmpRoot()
     seedWbs(root)
     const before = fs.readFileSync(
       path.join(root, '.pair', 'wbs', 'hito-02.md'),
       'utf8',
     )
-    const result = addLeafToMilestone(root, 2, 'Sin check', '  ')
+    const result = addLeafToMilestone(root, 2, '  ')
     expect(result.ok).toBe(false)
     const after = fs.readFileSync(
       path.join(root, '.pair', 'wbs', 'hito-02.md'),
@@ -150,7 +146,7 @@ describe('leaf mutations sync the index', () => {
     seedWbs(root)
     expect(markLeafDoneInMilestone(root, 1, 't99').ok).toBe(false)
     expect(markLeafDoneInMilestone(root, 9, 't01').ok).toBe(false)
-    expect(addLeafToMilestone(root, 9, 'x', 'y').ok).toBe(false)
+    expect(addLeafToMilestone(root, 9, 'x').ok).toBe(false)
   })
 })
 
@@ -267,13 +263,17 @@ describe('Nota de Diseño: merge por id y puerta de atomicidad', () => {
     expect(leaves).toHaveLength(2)
   })
 
-  test('agregar una hoja después del save no la mete en ## Diseño', () => {
+  test('agregar una hoja le abre su bloque pendiente sin tocar los demás', () => {
     const root = seedDesign()
     saveNote(root, blk('t01', 'ok'), porTarea('t01'))
-    addLeafToMilestone(root, 1, 'Hoja nueva', 'el check corre')
+    addLeafToMilestone(root, 1, 'Hoja nueva')
     saveNote(root, blk('t02', 'corre'), porTarea('t02'))
     expect(hitoText(root)).toContain('- [ ] t03 — Hoja nueva')
     expect(hitoText(root)).toContain('### t02 — Hoja t02')
+    const blocks =
+      readMilestoneFiles(root).files[0]!.doc.milestones[0]!.designBlocks
+    // The minor change stays open: its block has no Check: until /pair:design save.
+    expect(blocks.find((b) => b.id === 't03')?.check).toBeNull()
   })
 })
 

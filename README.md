@@ -98,12 +98,19 @@ su contenido no llega a la sesión.
    `sesion=por_tarea`); la IA carga el hito actual —encabezado e índice de hojas
    con `por_hito`, solo la hoja en curso con `por_tarea`— y el bloque de diseño
    de esa hoja: el diseño se carga siempre por hoja, nunca la sección
-   `## Diseño` completa. Más la config.
+   `## Diseño` completa. Más la config. Con `por_tarea` el arranque además
+   propone los **pasos de la hoja**, derivados de su bloque de diseño y nunca
+   persistidos; con `por_hito` contesta la hoja de hoy y se detiene. Si a la
+   hoja en curso le falta el bloque o su `Check:`, el arranque no lo inventa:
+   pide `/pair:design` y para. `/pair:done` se niega a cerrar una hoja sin
+   bloque con `Check:`.
    Con `implementador=humano`, el harness desactiva
    las herramientas de edición (modo navegador con bloqueo real, no promesas
    del prompt).
-5. **Gestión de cambios** (`/pair:change menor|mayor`): tareas en caliente o
-   mini-iteración de alcance.
+5. **Gestión de cambios** (`/pair:change menor|mayor`): `menor` agrega la hoja
+   a la WBS y le crea su bloque `### tNN` en `## Diseño` con el `Check:`
+   pendiente; el cambio no se cierra hasta guardar un `Check:` de un renglón con
+   `/pair:design save`. `mayor` dispara la mini-iteración de alcance.
 
 ## Estado en el repo
 
@@ -117,19 +124,19 @@ su contenido no llega a la sesión.
 
 ## Comandos
 
-| Comando                          | Qué hace                                                                                     |
-| -------------------------------- | -------------------------------------------------------------------------------------------- |
-| `/pair:config [clave=valor ...]` | Lee o setea la configuración                                                                 |
-| `/pair:prd [delegar\|save]`      | Fase 1: PRD; `save` commitea los docs y cierra la fase                                       |
-| `/pair:wbs [N\|save]`            | Fase 2: desglose en hojas de una línea; `save` commitea la WBS                               |
-| `/pair:design [save <nota>]`     | Fase 3: diseño por `sesion`; `save` mergea los bloques `### tNN` y es la puerta del `Check:` |
-| `/pair:start [hito]`             | Fase 4: hidrata el hito y el bloque de diseño de la hoja en curso (PRD excluido)             |
-| `/pair:task [id]`                | Hoja en curso a implementar                                                                  |
-| `/pair:review [id]`              | Puerta de calidad; la lente depende de quién implementó                                      |
-| `/pair:done [id]`                | Marca la hoja completada y commitea según config                                             |
-| `/pair:milestone-close`          | Verificación de integración y commit por_hito                                                |
-| `/pair:delegate on\|off`         | Delegación puntual de una hoja a la IA                                                       |
-| `/pair:change menor\|mayor`      | Cambios en caliente o de alcance                                                             |
+| Comando                          | Qué hace                                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `/pair:config [clave=valor ...]` | Lee o setea la configuración                                                                                   |
+| `/pair:prd [delegar\|save]`      | Fase 1: PRD; `save` commitea los docs y cierra la fase                                                         |
+| `/pair:wbs [N\|save]`            | Fase 2: desglose en hojas de una línea; `save` commitea la WBS                                                 |
+| `/pair:design [save <nota>]`     | Fase 3: diseño por `sesion`; `save` mergea los bloques `### tNN` y es la puerta del `Check:`                   |
+| `/pair:start [hito]`             | Fase 4: hidrata el hito y el bloque de diseño de la hoja en curso (PRD excluido); pide `/pair:design` si falta |
+| `/pair:task [id]`                | Hoja en curso: anuncia la hoja y carga su bloque de diseño                                                     |
+| `/pair:review [id]`              | Puerta de calidad; la lente depende de quién implementó                                                        |
+| `/pair:done [id]`                | Marca la hoja completada y commitea según config; sin bloque con `Check:` se niega                             |
+| `/pair:milestone-close`          | Verificación de integración y commit por_hito                                                                  |
+| `/pair:delegate on\|off`         | Delegación puntual de una hoja a la IA                                                                         |
+| `/pair:change menor\|mayor`      | `menor` agrega la hoja y su bloque con `Check:` pendiente; `mayor` cambia alcance                              |
 
 ### Entrada por lenguaje natural
 

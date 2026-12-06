@@ -161,26 +161,55 @@ describe('markLeafDone', () => {
 })
 
 describe('addLeaf', () => {
-  test('appends one line with the next id, after the milestone last leaf', () => {
-    const result = addLeaf(SAMPLE, 2, 'New task', 'la suite pasa')
+  test('appends a one-line leaf with the next id, after the milestone last leaf', () => {
+    const result = addLeaf(SAMPLE, 2, 'New task')
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.id).toBe('t05')
-      expect(result.text).toContain('- [ ] t05 — New task · la suite pasa')
+      const line = result.text.split('\n').find((l) => l.includes('t05 —'))
+      expect(line).toBe('- [ ] t05 — New task')
       expect(result.text.indexOf('- [ ] t05')).toBeGreaterThan(
         result.text.indexOf('- [ ] t04'),
       )
     }
   })
 
-  test('a leaf needs its check', () => {
-    const result = addLeaf(SAMPLE, 2, 'New task', '   ')
+  test('opens the leaf design block with an empty Check:, pending by design', () => {
+    const result = addLeaf(SAMPLE, 2, 'New task')
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const doc = parseWbs(result.text)
+    const block = doc.milestones[1]?.designBlocks.find((b) => b.id === 't05')
+    expect(block?.title).toBe('New task')
+    // An empty Check: is what the design gate rejects: the change is not closed.
+    expect(block?.check).toBeNull()
+    expect(leafHasCheck(doc, 't05')).toBe(false)
+    // The block lands inside Hito 2's section, not Hito 1's.
+    expect(doc.milestones[0]?.designBlocks.map((b) => b.id)).toEqual([
+      't01',
+      't02',
+      't03',
+    ])
+  })
+
+  test('a milestone without ## Diseño gets the section for its new block', () => {
+    const result = addLeaf('## Hito 1 — X\n\n- [ ] t01 — A\n', 1, 'B')
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.text).toContain('- [ ] t02 — B')
+    expect(result.text).toContain('## Diseño')
+    expect(result.text).toContain('### t02 — B')
+    expect(leafHasCheck(parseWbs(result.text), 't02')).toBe(false)
+  })
+
+  test('a leaf needs a title', () => {
+    const result = addLeaf(SAMPLE, 2, '   ')
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toContain('check')
+    if (!result.ok) expect(result.error).toContain('título')
   })
 
   test('rejects unknown milestone numbers', () => {
-    expect(addLeaf(SAMPLE, 9, 'x', 'y')).toMatchObject({ ok: false })
+    expect(addLeaf(SAMPLE, 9, 'x')).toMatchObject({ ok: false })
   })
 })
 

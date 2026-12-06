@@ -162,12 +162,15 @@ export function markLeafDoneInMilestone(
   return { ok: true }
 }
 
-/** Append a one-line leaf to a milestone file and refresh the index. */
+/**
+ * Append a one-line leaf to a milestone file and refresh the index. Its design
+ * block opens with an empty `Check:`, so the change stays open until
+ * `/pair:design save` writes a real one.
+ */
 export function addLeafToMilestone(
   root: string,
   milestoneNumber: number,
   title: string,
-  check: string,
 ): { ok: true; id: string } | { ok: false; error: string } {
   const mf = readMilestoneFiles(root).files.find(
     (f) => f.number === milestoneNumber,
@@ -178,7 +181,7 @@ export function addLeafToMilestone(
       error: `No encontré el Hito ${milestoneNumber} en la WBS.`,
     }
   }
-  const result = addLeaf(mf.text, milestoneNumber, title, check)
+  const result = addLeaf(mf.text, milestoneNumber, title)
   if (!result.ok) return result
   writeBack(root, mf, result.text)
   return { ok: true, id: result.id }
