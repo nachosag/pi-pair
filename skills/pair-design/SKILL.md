@@ -1,6 +1,6 @@
 ---
 name: pair-design
-description: Fase 3 de Pair: diseñar el hito o la hoja antes de codear, con el Check: de cada hoja cerrado en una línea. Cargar cuando el usuario diga "quiero hacer el plan del hito", "quiero hacer el plan de la tarea", "quiero hacer el diseño", "diseñar esto antes de codear", "quiero diseñar la hoja", o pida un technical design (design doc, plan).
+description: Fase 3 de Pair: diseñar el hito o la hoja antes de codear, con el Check: de cada hoja cerrado en una línea. Cargar cuando el usuario diga "quiero hacer el plan del hito", "quiero hacer el plan de la tarea", "quiero hacer el diseño", "diseñar esto antes de codear", "quiero diseñar la hoja", "quiero que esto se haga distinto", "no me gusta el diseño de esta hoja", o pida un technical design (design doc, plan).
 ---
 
 # Pair — Fase 3: Diseño técnico
@@ -49,7 +49,23 @@ prefiera.
 
 `/pair:design save` es la **puerta de atomicidad**: valida que cada hoja
 diseñada tenga su bloque con un `Check:` que entre en un renglón. Si no entra,
-la hoja se parte ahí mismo, como cambio menor, antes de aprobar el diseño.
-Después lo guarda en `## Diseño` del archivo del hito y lo commitea con la WBS.
+la hoja se parte ahí mismo con `/pair:wbs add <título>` antes de aprobar el
+diseño. Después lo guarda en `## Diseño` del archivo del hito y lo commitea con
+la WBS.
 
 La Fase 4 (`pair-start`) arranca en una sesión nueva con la hoja y su bloque.
+
+## Cambios de diseño
+
+"Quiero que esto se haga distinto", "no me gusta el diseño de esta hoja": se
+resuelve acá, conversando. Reescribís el bloque `### tNN` de esa hoja y lo
+validás con `/pair:design save`, que vuelve a pasar la puerta de atomicidad. El
+diseño no se toca por afuera del comando: sin `save` el cambio no existe para la
+Fase 4.
+
+Si el cambio no entra en una hoja —pide un segundo resultado verificable— el
+camino es agregar la hoja con `/pair:wbs add <título>` y diseñarla; la hoja en
+curso no se agranda.
+
+Reabrir el diseño de una hoja ya implementada es válido: el humano lo pide y se
+vuelve a la Fase 3 con esa hoja. Los debates ya cerrados no se reabren solos.

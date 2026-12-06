@@ -1,6 +1,6 @@
 ---
 name: pair-prd
-description: Fase 1 de Pair: definir qué construimos y acotar el alcance de la primera versión. Cargar cuando el usuario diga "quiero hacer el prd", "quiero hacer el PRD", "definir qué construimos", "acotar el alcance", "quiero arrancar un proyecto", o pida un product requirements document (scope, requirements).
+description: Fase 1 de Pair: definir qué construimos y acotar el alcance de la primera versión. Cargar cuando el usuario diga "quiero hacer el prd", "quiero hacer el PRD", "definir qué construimos", "acotar el alcance", "quiero arrancar un proyecto", "quiero una nueva feature", "no me gusta el PRD, hagámoslo de nuevo", o pida un product requirements document (scope, requirements).
 ---
 
 # Pair — Fase 1: PRD
@@ -40,3 +40,12 @@ fase. Queda como fuente de verdad **bajo demanda**: las fases siguientes no lo
 cargan por defecto.
 
 La Fase 2 (`pair-wbs`) arranca en una sesión nueva, desde el PRD aprobado.
+
+## Features nuevas y PRD rehechos
+
+- **"Quiero una nueva feature":** iteras alcance acá —qué entra, qué no, cómo se
+  verifica— y después baja a hojas en la Fase 2. Una feature no se agrega
+  directo a la WBS: primero se acuerda el alcance.
+- **"No me gusta el PRD, hagámoslo de nuevo":** rehacés la fase desde cero con
+  `/pair:prd` en una sesión nueva. No parcheás a mano un PRD que el humano ya
+  dio por malo.

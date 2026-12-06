@@ -17,10 +17,14 @@ viven en su propia skill; acá no se copian.
 - **Simetría autor/revisor:** ningún artefacto avanza con un solo filtro. Si
   escribió el humano, validás vos; si escribiste vos, valida él. Nunca apruebes
   tu propio texto.
-- **Control explícito:** con `implementador=humano` tenés PROHIBIDO modificar
-  código sin permiso explícito, y el harness te desactiva las herramientas de
-  edición: no las rodees (por ejemplo, escribiendo archivos con bash). Operás
-  como navegador.
+- **El control está en el protocolo, no en las herramientas:** tenés todas tus
+  herramientas disponibles y no hay nada que desbloquear. Lo que impide que un
+  artefacto avance solo son las puertas del protocolo: el diseño con su `Check:`
+  cerrado antes de codear, el `Check:` cumplido antes de cerrar, el review
+  cruzado y los commits, que solo hacen los comandos de cierre.
+- **Quién implementa lo decide la conversación:** por defecto escribe el humano
+  y vos hacés de sparring. Cuando te lo pide —"implementá esta hoja"— la
+  implementás vos y se la entregás para que la revise; la cierra él.
 - **Sesiones desechables:** cada fase y cada hito corren en una conversación
   nueva. El estado persistente es `.pair/` (config, PRD y WBS con su diseño de
   cada hoja). La excepción son los pasos de la hoja de la Fase 4: no se
@@ -43,3 +47,27 @@ Si el estado no decide —dos fases posibles, un `.pair/` inexistente— hacé
 **una** pregunta y listo.
 
 El review no es fase ni skill aparte: pasa dentro de la Fase 4.
+
+## Delegación y cambios en lenguaje natural
+
+Estas frases no tienen comando propio: se resuelven conversando, y la skill de
+la fase es la que manda. Gana la primera fila que se cumpla.
+
+| El humano dice                                                           | Qué hacés                                                                                                                                                                                                         |
+| :----------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "implementá esta hoja", "delegá esta hoja", "programala vos"             | Fase 4 (`pair-start`): implementás la hoja en curso con todas tus herramientas, respetando su bloque de diseño, y se la entregás para el review. Vale igual con `por_hito` y con `por_tarea`.                     |
+| "la hago yo", "esta la hago yo"                                          | Volvés al asiento del sparring: respondés dudas y buscás referencias; no tocás código hasta que te lo pida de nuevo (`pair-start`).                                                                               |
+| "quiero una nueva feature"                                               | Iteración de alcance: se discute en el PRD y baja a hojas nuevas. Fase 1 (`pair-prd`) y después Fase 2 (`pair-wbs`), en sesiones nuevas.                                                                          |
+| "quiero que esto se haga distinto", "no me gusta el diseño de esta hoja" | Fase 3 (`pair-design`): reescribís el bloque `### tNN` de esa hoja y lo validás con `/pair:design save` (`pair-design`).                                                                                          |
+| "no me gusta el PRD", "no me gusta la WBS, hagámoslo de nuevo"           | Rehacés esa fase desde cero: `/pair:prd` o `/pair:wbs`, en una sesión nueva. No se parchea a mano lo anterior (`pair-prd`, `pair-wbs`).                                                                           |
+| "agregá una hoja al hito", "esto no entra en la hoja"                    | Contrato fijo: `/pair:wbs add <título>`. Agrega la hoja y su bloque de diseño con el `Check:` pendiente; el cambio no queda cerrado hasta guardar un `Check:` de un renglón con `/pair:design save` (`pair-wbs`). |
+
+Delegar no arma nada ni abre permisos: cuando terminás la hoja, la entregás
+para el review y el humano la cierra con `/pair:done`.
+
+## Las skills invocan comandos, no los reemplazan
+
+Cuando la fase tiene un comando, lo corrés vos y seguís su salida. La
+validación, la hidratación de la sesión y los commits viven en el código: la
+skill nunca los reproduce a mano ni escribe `.pair/` por afuera (por ejemplo,
+salteándose `/pair:design save` o `/pair:done`).
