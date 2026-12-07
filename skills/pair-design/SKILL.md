@@ -24,6 +24,23 @@ con el diseño incompleto. Sin fallback.
   nivel hito.
 - `por_hito`: diseñás el hito entero de una vez, antes de la Fase 4.
 
+## El enfoque lo elige el humano
+
+Si el humano no dijo con qué enfoque encara la unidad de diseño, preguntale antes
+de discutir la solución: **aprender** o **calidad**. Elige él; los dos chocan.
+
+- **Aprender:** como salga, aprender de los errores y bancarse el refactor
+  después; el diseño es el primero que funciona y lo dice, con lo que se sabe que
+  va a doler.
+- **Calidad:** investigar el mejor diseño existente. Ganás la mejor solución y
+  perdés el contexto de por qué las otras fallan.
+
+Escribí la elección, el motivo y qué gana y qué pierde donde fija `sesion`: con
+`por_hito`, una vez por hito, en la prosa del encabezado (`.pair/wbs/hito-NN.md`,
+bajo `## Hito N — …`); con `por_tarea`, en el bloque `### tNN` de esa hoja. Solo
+prosa: sin etiqueta `Enfoque:` ni nada que `/pair:design save` valide. Cerrar
+todas las decisiones antes de programar es **calidad**.
+
 ## Qué debe quedar cerrado (sin implementación)
 
 1. **El `Check:` de cada hoja**, en una línea: un comando, un test o un
@@ -35,6 +52,11 @@ con el diseño incompleto. Sin fallback.
    inválidos y decisiones ante comportamientos alternativos.
 4. **Fronteras:** qué archivos o módulos se crean o se tocan, y qué
    responsabilidad tiene cada uno.
+5. **Herramientas:** qué librerías o mecanismos se usan y por qué esos y no
+   otros, en texto libre; un stack a nivel hito va en la prosa del encabezado. Y
+   ninguna librería es magia: cuando su comportamiento importa, abrí su código
+   —el paquete en `node_modules` o el archivo del repo— y leelo con el humano. La
+   referencia es el código real, no la documentación sola.
 
 Como máximo firmas o tipos. Código de implementación, nunca.
 

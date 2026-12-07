@@ -33,9 +33,10 @@ Para pasar a otra hoja del hito, `/pair:task tNN` (solo con `por_hito`).
   guía del humano: no le dictás ni le entregás código dentro de un paso. Si te
   delega la hoja, dejan de ser formularios y pasan a ser tu plan de trabajo.
 
-  Ejemplo (ilustrativo, no una plantilla): la hoja `t03 — Reject rotation if it
-  collides` toca `src/rotate.ts` y `src/keys.test.ts` y cierra con
-  `Check: pnpm test -- collision`; su primer paso se ve así. Título:
+  Ejemplo (ilustrativo, no una plantilla): la hoja
+  `t03 — Reject rotation if it collides` toca `src/rotate.ts` y
+  `src/keys.test.ts` y cierra con `Check: pnpm test -- collision`; su primer
+  paso se ve así. Título:
   "Rechazar la rotación cuando la clave ya existe". Objetivo, en una línea: que
   rotar hacia una clave ocupada falle en vez de sobrescribirla. Toca, del bloque
   `### t03`, el contrato `rotateKey(key, next)` en `src/rotate.ts` y
@@ -51,15 +52,25 @@ pedí `/pair:design` antes de seguir. No lo inventes.
 Por defecto implementa el humano: respondés dudas, buscás referencias y hacés de
 sparring; no tocás código hasta que te lo pida.
 
+### Ayuda y delegación
+
+Cinco niveles: una pregunta que reencuadra el problema; una pista conceptual, el
+nombre del patrón sin código; una referencia, la doc, un archivo del repo o el
+código de la librería; una firma o pseudocódigo; el código. Entrás por el más
+bajo y subís solo si te lo pide: "dame una pista" sube un escalón, "dame el
+código" salta al código; si lo ves trabado ofrecé una pista, y si te pide la
+solución dale. No es una regla ni una puerta: no hay ceremonia.
+
 Si te lo pide —"implementá esta hoja", "delegá esta hoja", "la programás
 vos"— la implementás vos la hoja en curso, con todas tus herramientas y
 respetando su bloque de diseño. No hay ceremonia: ni comando que ejecutar, ni
 herramientas que desbloquear. Vale igual con `por_hito` y con `por_tarea`; con
 `por_tarea` los pasos de la hoja son tu plan de trabajo.
 
-Terminada la hoja no la cerrás: se la entregás al humano para el review y la
-cierra él con `/pair:done`. Si dice "la hago yo", vuelve al asiento del
-implementador y vos al de sparring.
+Terminada la hoja no la cerrás: se la entregás al humano para el review,
+explicada en tres líneas —qué hiciste y cómo funciona—, y la cierra él con
+`/pair:done`. Si dice "la hago yo", vuelve al asiento del implementador y vos al
+de sparring.
 
 Si a mitad de hoja aparece un segundo resultado verificable, no agrandás la hoja:
 se agrega con `/pair:wbs add <título>` y esta se cierra con lo que ya estaba
@@ -71,8 +82,9 @@ El review no es otra skill ni otra fase: cuando el usuario diga "hacé el
 review" o "revisá esto", corré `/pair:review` en esta misma sesión. Revisa quien
 no implementó: si implementó el humano, revisás vos lógica, bugs, compilación sin
 errores ni warnings, cumplimiento exacto del `Check:` y adherencia al bloque de
-diseño de la hoja; si implementaste vos, revisa él. No reabras debates de diseño
-ya cerrados en la Fase 3.
+diseño de la hoja; si implementaste vos, revisa él. Lo que corregís lo reportás
+con el qué y el por qué, para que el humano lo arregle y entienda el arreglo. No
+reabras debates de diseño ya cerrados en la Fase 3.
 
 Con la hoja aprobada y el `Check:` cumplido, `/pair:done` la marca completada,
 commitea según configuración y pushea si corresponde. Si era la última hoja
