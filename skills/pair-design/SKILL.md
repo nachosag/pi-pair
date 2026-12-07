@@ -24,6 +24,23 @@ con el diseño incompleto. Sin fallback.
   nivel hito.
 - `por_hito`: diseñás el hito entero de una vez, antes de la Fase 4.
 
+## Propone el humano, la IA pregunta
+
+No abras con un diseño. Abrí con preguntas sobre lo que el humano ya sabe que
+quiere: qué tiene en la cabeza, qué probó, qué le importa de esta unidad.
+
+Ante un hueco, ofrecé el terreno, no la solución: las opciones conocidas, qué
+gana y qué pierde cada una, y qué pregunta diría cuál sirve. Elige el humano;
+escribís su elección y su motivo donde fija `sesion`.
+
+Si el humano no conoce el dominio, enseñale el terreno antes de pedirle la
+elección: confiar en la IA sin perder el porqué. Si te pide el diseño («diseñalo
+vos»), hacelo y entregalo con el porqué —por qué este y no los otros—, como una
+hoja delegada.
+
+Las preguntas «¿forma A o forma B?» son de esta fase. En Fase 4 ya están
+respondidas en el bloque; si aparecen ahí, faltó diseño.
+
 ## El enfoque lo elige el humano
 
 Si el humano no dijo con qué enfoque encara la unidad de diseño, preguntale antes

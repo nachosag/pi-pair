@@ -24,6 +24,7 @@ Quotes are the user's words verbatim.
 - **S11** (the approach dichotomy): `hay distintas formas de armar el estado del tablero pero la mejor forma de hacerlo es representando cada pieza con 64 bits. Tambien se podría utilizar una matriz, aunque no sea la mejor opcion. Pero uno cómo se supone que va a saber que el mejor diseño era ese y no el otro?` — two approaches: `hacer las cosas como sea que salgan. Quizas no es la mejor, pero uno aprende de los errores y está dispuesto a corregirlos en un futuro aunque cueste horas de refactorizacion` (learn) vs `investigar el mejor diseño existente para resolver este problema. Con este enfoque uno pierde el contexto de qué es lo que está mal con los otros diseños y por qué éste es el mejor o uno de los mejores` (quality). `Yo creo que ambos enfoques en simultaneo, chocan; no conviven ni se llevan bien.` `Uno tiene que ser consiente del enfoque que selecciona, por qué y qué gana o pierde en el camino.`
 - **S12** (where the approach lives): `pero esto depende del parametro sesion si es por_tarea o por_hito` — the approach has the granularity `sesion` gives the design: with `sesion=por_hito` it is chosen once per hito when designing it and written in the hito header prose (loaded at start in that mode); with `sesion=por_tarea` it is chosen per sheet in Fase 3 and written in that sheet's `### tNN` block.
 - **S13** (prose only): `Solo prosa, sin código` — no fixed `Enfoque:` label, no validation in `/pair:design save`, no parser, test or format changes.
+- **S14** (rule, Fase 3): by default the human proposes and the AI asks — the AI opens with questions about what the human already knows they want (what they have in mind, what they tried, what matters to them for this unit), and when there is a gap it offers the terrain, not a solution: the known options, what each gains and loses, and which question would tell which one fits. The human chooses; the choice and its reason are written where `sesion` puts them. If the human does not know the domain, the AI teaches the terrain before asking them to choose: trusting the AI without losing the why. If the human asks for the design («diseñalo vos»), the AI designs it and hands it over with the why —why this one and not the others—, like a delegated sheet. «¿forma A o forma B?» belongs to Fase 3: in Fase 4 it is already answered in the block, and if it shows up there, design was missing.
 
 ## Design (proposed by the orchestrator; the user reviews it in the report)
 
@@ -32,12 +33,14 @@ Quotes are the user's words verbatim.
 - **M3**: Fase 4 micro-loop summarizes the help ladder (S5–S6) and the three-line explanation on delegation (S7); the detailed rules live in `skills/pair-start/SKILL.md`, not in the hydration, keeping «el arranque no repite las reglas del protocolo».
 - **M4**: `skills/pair-design/SKILL.md` asks the approach at the granularity `sesion` sets, writes it with its reason and trade-off, adds Herramientas, and applies «ninguna librería es magia» in its own references.
 - **M5**: `README.md` («El workflow») gets the short version so it does not contradict `workflow.md`. No command, option, config key, format or message changes.
+- **M6**: Fase 3 names who proposes: the human by default; the AI asks and offers the terrain; delegation `diseñalo vos` includes the why.
 
 ## Tasks
 
 - **T1** — S1 S2 S3 S4 S5 S6 S7 S10 S11 S12 S13 — `workflow.md`: §1 principles, Fase 3 (approach, Herramientas, no magic), Fase 4 summary (ladder, hint, why, delegation). Route: `gentle-ai-worker`. Commit: 99fc675
 - **T2** — S5 S6 S7 S10 S11 S12 — skills: `pair-design` (approach, Herramientas, open the library) and `pair-start` (ladder, hint without rule, review with why, three lines on delegation). Route: `gentle-ai-worker`. Commit: 3c8aef9
-- **T3** — all — `README.md` short version; orchestrator spot check, independent verifier, commits per unit. Route: `gentle-ai-worker` + `gentle-ai-verify`. Commit: —
+- **T3** — all — `README.md` short version; orchestrator spot check, independent verifier, commits per unit. Route: `gentle-ai-worker` + `gentle-ai-verify`. Commit: c6dc160
+- **T4** — S14 — Fase 3 rule in workflow.md, pair-design, README; pair-start review nit; Log L5-L6. Route: gentle-ai-worker. Commit: —
 
 ## Log
 
@@ -45,3 +48,5 @@ Quotes are the user's words verbatim.
 - **L2** — `todo eso es correcto, pero hay algunos puntos más importantes que no están mencionados:` + S1, S2, S3 verbatim + `Quiero que estos 3 puntos se reflejen en mi workflow. Alguna idea?`
 - **L3** — decisions on the proposal: `1. concuerdo` / S6 / tour `no` / `banko` / `> no guardamos el aprendizaje` / `3. banco. Pero no me quiero quedar con solo "las herreamientas".` + S11 verbatim.
 - **L4** — answers to the two open questions: S12 and S13.
+- **L5** — `a mí lo que más me preocupa es la etapa de diseño. La IA tiede a querer generar diseños o planes muy opinados y eso es lo que busco que no suceda. Busco que se pueda generar un plan que el humano pueda darle su toque artístico propio y que la IA se acople a eso, no al reves.` + `pero y si el humano no sabe qué proponer porque desconoce el dominio? Si uno sabe cual es el mejor diseño para un problema, perfecto, pero sino, no queda otra que confiarse de lo que dice la IA`
+- **L6** — `banco lo que dijiste, que iría dentro del pair-design?` — decision: S14 approved.

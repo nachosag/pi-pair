@@ -61,6 +61,10 @@ ese checkout, así que actualizá el checkout (`git pull`) y después corré
    de programar. La granularidad la fija `sesion`: la hoja en curso
    (`por_tarea`, por defecto) o el hito entero (`por_hito`); `/pair:design`
    hidrata las hojas que todavía no tienen su bloque con `Check:`.
+   Por defecto propone el humano y la IA pregunta: en vez de un diseño ofrece el
+   terreno —las opciones conocidas y qué gana y pierde cada una—, enseña el
+   terreno cuando el humano no conoce el dominio y diseña solo si se lo pide
+   («diseñalo vos»), entregándolo con el porqué.
    Ese "antes de programar" es el enfoque **calidad**; el diseño pregunta cuál
    se usa —**calidad** o **aprender** (armarlo como salga, aprender de los
    errores y refactorizar después)—, lo elige el humano y queda escrito donde

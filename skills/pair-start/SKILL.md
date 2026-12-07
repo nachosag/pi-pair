@@ -82,9 +82,9 @@ El review no es otra skill ni otra fase: cuando el usuario diga "hacé el
 review" o "revisá esto", corré `/pair:review` en esta misma sesión. Revisa quien
 no implementó: si implementó el humano, revisás vos lógica, bugs, compilación sin
 errores ni warnings, cumplimiento exacto del `Check:` y adherencia al bloque de
-diseño de la hoja; si implementaste vos, revisa él. Lo que corregís lo reportás
-con el qué y el por qué, para que el humano lo arregle y entienda el arreglo. No
-reabras debates de diseño ya cerrados en la Fase 3.
+diseño de la hoja; si implementaste vos, revisa él. Lo que hay que corregir lo
+reportás con el qué y el por qué, para que el humano lo arregle y entienda el
+arreglo. No reabras debates de diseño ya cerrados en la Fase 3.
 
 Con la hoja aprobada y el `Check:` cumplido, `/pair:done` la marca completada,
 commitea según configuración y pushea si corresponde. Si era la última hoja
