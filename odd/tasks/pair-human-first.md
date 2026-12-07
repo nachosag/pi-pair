@@ -1,8 +1,8 @@
 # Feature: pair-human-first
 
-**Pair human-first**: the protocol names *why* the human writes by default and
+**Pair human-first**: the protocol names _why_ the human writes by default and
 turns it into rules for the sparring: a help ladder that never hands the
-solution unprompted, delegated sheets explained, the *how* (tools, open
+solution unprompted, delegated sheets explained, the _how_ (tools, open
 libraries) recorded in the design, and a conscious choice of approach per
 design unit — learn by getting it wrong, or research the best design — with
 its trade-offs written down. Docs and skills only; no code.
@@ -27,16 +27,16 @@ Quotes are the user's words verbatim.
 
 ## Design (proposed by the orchestrator; the user reviews it in the report)
 
-- **M1**: `workflow.md` §1 gains three principles in the user's framing (S1–S3): critical capacity, learning by struggling, the *how* matters as much as the *what*. The existing principle «quién implementa lo decide la conversación» stays; the new ones say *why*.
-- **M2**: the two approaches get the user's own short labels **aprender** and **calidad** (shorthand only; the text describes them with S11's words). Fase 3 states that today's rule «resolver todas las decisiones técnicas antes de programar» describes the *calidad* approach; with *aprender* the design is the first one that works, and the block says so, including what is known to hurt later. The design block (or hito prose, per S12) records the approach, the reason and the trade-off.
+- **M1**: `workflow.md` §1 gains three principles in the user's framing (S1–S3): critical capacity, learning by struggling, the _how_ matters as much as the _what_. The existing principle «quién implementa lo decide la conversación» stays; the new ones say _why_.
+- **M2**: the two approaches get the user's own short labels **aprender** and **calidad** (shorthand only; the text describes them with S11's words). Fase 3 states that today's rule «resolver todas las decisiones técnicas antes de programar» describes the _calidad_ approach; with _aprender_ the design is the first one that works, and the block says so, including what is known to hurt later. The design block (or hito prose, per S12) records the approach, the reason and the trade-off.
 - **M3**: Fase 4 micro-loop summarizes the help ladder (S5–S6) and the three-line explanation on delegation (S7); the detailed rules live in `skills/pair-start/SKILL.md`, not in the hydration, keeping «el arranque no repite las reglas del protocolo».
 - **M4**: `skills/pair-design/SKILL.md` asks the approach at the granularity `sesion` sets, writes it with its reason and trade-off, adds Herramientas, and applies «ninguna librería es magia» in its own references.
 - **M5**: `README.md` («El workflow») gets the short version so it does not contradict `workflow.md`. No command, option, config key, format or message changes.
 
 ## Tasks
 
-- **T1** — S1 S2 S3 S4 S5 S6 S7 S10 S11 S12 S13 — `workflow.md`: §1 principles, Fase 3 (approach, Herramientas, no magic), Fase 4 summary (ladder, hint, why, delegation). Route: `gentle-ai-worker`. Commit: —
-- **T2** — S5 S6 S7 S10 S11 S12 — skills: `pair-design` (approach, Herramientas, open the library) and `pair-start` (ladder, hint without rule, review with why, three lines on delegation). Route: `gentle-ai-worker`. Commit: —
+- **T1** — S1 S2 S3 S4 S5 S6 S7 S10 S11 S12 S13 — `workflow.md`: §1 principles, Fase 3 (approach, Herramientas, no magic), Fase 4 summary (ladder, hint, why, delegation). Route: `gentle-ai-worker`. Commit: 99fc675
+- **T2** — S5 S6 S7 S10 S11 S12 — skills: `pair-design` (approach, Herramientas, open the library) and `pair-start` (ladder, hint without rule, review with why, three lines on delegation). Route: `gentle-ai-worker`. Commit: 3c8aef9
 - **T3** — all — `README.md` short version; orchestrator spot check, independent verifier, commits per unit. Route: `gentle-ai-worker` + `gentle-ai-verify`. Commit: —
 
 ## Log

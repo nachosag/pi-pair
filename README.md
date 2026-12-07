@@ -14,10 +14,14 @@ de cerrar, el review cruzado y los commits y pushes de los cierres— y la
 validación de la WBS.
 
 El agente no trabaja con las manos atadas: tiene todas sus herramientas y el
-control viene del protocolo, no de bloquear herramientas. Quién implementa lo
-decide la conversación: por defecto escribe el humano y el agente hace de
-_sparring_; cuando le delegás la hoja —"implementá esta hoja"— la implementa y
-te la entrega para el review, y la cerrás vos con `/pair:done`.
+control viene del protocolo, no de bloquear herramientas. El humano escribe por
+defecto por una razón: la IA nos hace más productivos pero su uso cuesta
+capacidad crítica para resolver problemas, uno aprende programando y lidiando
+con la frustración, y el cómo importa tanto como el qué —nada de proyectos caja
+negra—. Quién implementa lo decide la conversación: por defecto escribe el
+humano y el agente hace de _sparring_; cuando le delegás la hoja —"implementá
+esta hoja"— la implementa y te la entrega para el review, y la cerrás vos con
+`/pair:done`.
 
 ## Instalación
 
@@ -57,6 +61,12 @@ ese checkout, así que actualizá el checkout (`git pull`) y después corré
    de programar. La granularidad la fija `sesion`: la hoja en curso
    (`por_tarea`, por defecto) o el hito entero (`por_hito`); `/pair:design`
    hidrata las hojas que todavía no tienen su bloque con `Check:`.
+   Ese "antes de programar" es el enfoque **calidad**; el diseño pregunta cuál
+   se usa —**calidad** o **aprender** (armarlo como salga, aprender de los
+   errores y refactorizar después)—, lo elige el humano y queda escrito donde
+   lo pone `sesion`: la prosa del encabezado con `por_hito`, el bloque de la
+   hoja con `por_tarea`. El bloque nombra también las **Herramientas** (qué
+   librerías y por qué) y ninguna librería es magia: su código se abre y se lee.
    `/pair:design save <nota>` es la puerta de atomicidad: **mergea los bloques
    `### tNN — título` de la nota por id** en la sección `## Diseño` del archivo
    del hito (los bloques de las otras hojas no se tocan) y valida que cada hoja
@@ -77,7 +87,13 @@ ese checkout, así que actualizá el checkout (`git pull`) y después corré
    Sin herramientas bloqueadas ni permisos que abrir: la IA conserva todas sus
    herramientas y hace de sparring hasta que le pedís la hoja en la
    conversación ("implementá esta hoja"); ahí la implementa y te la entrega para
-   el review, que es de quien no implementó. `/pair:done` es el único cierre:
+   el review, que es de quien no implementó. El sparring ayuda en cinco niveles
+   —una pregunta que reencuadra, una pista conceptual, una referencia, una
+   firma o pseudocódigo, el código— y sube solo cuando se lo pedís: si te ve
+   trabado te ofrece una pista, y la solución te la da si la pedís, sin
+   ceremonia. La hoja delegada te la entrega explicada en tres líneas —qué hizo
+   y cómo funciona— y el review te dice qué corregir y por qué.
+   `/pair:done` es el único cierre:
    marca la hoja, commitea y pushea según config y, si era la última pendiente
    del hito, cierra el hito en el mismo comando con la verificación de
    integración y el commit de `frecuencia_commit=por_hito`.
