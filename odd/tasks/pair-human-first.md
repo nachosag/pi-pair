@@ -40,7 +40,7 @@ Quotes are the user's words verbatim.
 - **T1** — S1 S2 S3 S4 S5 S6 S7 S10 S11 S12 S13 — `workflow.md`: §1 principles, Fase 3 (approach, Herramientas, no magic), Fase 4 summary (ladder, hint, why, delegation). Route: `gentle-ai-worker`. Commit: 99fc675
 - **T2** — S5 S6 S7 S10 S11 S12 — skills: `pair-design` (approach, Herramientas, open the library) and `pair-start` (ladder, hint without rule, review with why, three lines on delegation). Route: `gentle-ai-worker`. Commit: 3c8aef9
 - **T3** — all — `README.md` short version; orchestrator spot check, independent verifier, commits per unit. Route: `gentle-ai-worker` + `gentle-ai-verify`. Commit: c6dc160
-- **T4** — S14 — Fase 3 rule in workflow.md, pair-design, README; pair-start review nit; Log L5-L6. Route: gentle-ai-worker. Commit: —
+- **T4** — S14 — Fase 3 rule in workflow.md, pair-design, README; pair-start review nit; Log L5-L6. Route: gentle-ai-worker. Commit: f791551
 
 ## Log
 
