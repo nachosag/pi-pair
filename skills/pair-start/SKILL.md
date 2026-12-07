@@ -7,14 +7,14 @@ description: Fase 4 de Pair: arrancar la sesión de trabajo y saber qué hoja to
 
 ## Regla uno
 
-Corré `/pair:start` y seguí su salida. El comando hidrata la sesión, valida y
-commitea; no leas `.pair/` a mano para reproducir lo que hace.
+Corré `/pair:start` y seguí su salida. El comando hidrata la sesión y valida;
+no leas `.pair/` a mano para reproducir lo que hace.
 
 ## Qué carga el arranque
 
-- `sesion=por_hito` (por defecto): la prosa del encabezado del hito, el índice
+- `sesion=por_hito`: la prosa del encabezado del hito, el índice
   de hojas (ID, título y estado) y el bloque de diseño de la **hoja en curso**.
-- `sesion=por_tarea`: la hoja en curso y su bloque de diseño. Nada más.
+- `sesion=por_tarea` (por defecto): la hoja en curso y su bloque de diseño. Nada más.
 
 El diseño se carga siempre **por hoja**: nunca la sección `## Diseño` completa.
 El PRD no entra por defecto; consultalo solo ante dudas de alcance o negocio.
@@ -32,6 +32,16 @@ Para pasar a otra hoja del hito, `/pair:task tNN` (solo con `por_hito`).
   a derivar del `Check:`, del bloque y del código ya escrito. Esos pasos son la
   guía del humano: no le dictás ni le entregás código dentro de un paso. Si te
   delega la hoja, dejan de ser formularios y pasan a ser tu plan de trabajo.
+
+  Ejemplo (ilustrativo, no una plantilla): la hoja `t03 — Reject rotation if it
+  collides` toca `src/rotate.ts` y `src/keys.test.ts` y cierra con
+  `Check: pnpm test -- collision`; su primer paso se ve así. Título:
+  "Rechazar la rotación cuando la clave ya existe". Objetivo, en una línea: que
+  rotar hacia una clave ocupada falle en vez de sobrescribirla. Toca, del bloque
+  `### t03`, el contrato `rotateKey(key, next)` en `src/rotate.ts` y
+  `src/keys.test.ts`. Opciones: (1) recomendada — devolver un resultado de error
+  tipado y dejar intacta la clave existente; (2) lanzar una excepción y que
+  decida el llamador. Más el campo libre para que el humano escriba otra cosa.
 
 Si la hoja en curso no tiene bloque de diseño o le falta el `Check:`, decilo y
 pedí `/pair:design` antes de seguir. No lo inventes.

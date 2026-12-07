@@ -19,10 +19,10 @@ con el diseño incompleto. Sin fallback.
 
 ## Granularidad según `sesion`
 
-- `por_hito` (por defecto): diseñás el hito entero de una vez, antes de la
-  Fase 4.
-- `por_tarea`: diseñás solo la hoja en curso, justo antes de trabajarla. El
-  contexto es la prosa del encabezado del hito; no hay diseño a nivel hito.
+- `por_tarea` (por defecto): diseñás solo la hoja en curso, justo antes de
+  trabajarla. El contexto es la prosa del encabezado del hito; no hay diseño a
+  nivel hito.
+- `por_hito`: diseñás el hito entero de una vez, antes de la Fase 4.
 
 ## Qué debe quedar cerrado (sin implementación)
 
