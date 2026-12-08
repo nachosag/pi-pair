@@ -4,6 +4,7 @@ import {
   leafHasVerificacion,
   leafVerificacion,
   planBlockOf,
+  renderPlanBlock,
   stripPlanSection,
 } from './wbs-design.ts'
 import { parseWbs } from './wbs.ts'
@@ -144,6 +145,40 @@ describe('parseWbs + ## Plan', () => {
     )
     expect(block?.idea).toBe('una idea que se explica en dos renglones.')
     expect(block?.motivo).toBe('porque sí.')
+  })
+
+  test('un blanco cierra el detalle de Verificación: la prosa sangrada no vuelve al detalle', () => {
+    const doc = parseWbs(
+      [
+        '## Hito 1 — X',
+        '',
+        '- [ ] t01 — A',
+        '',
+        '## Plan',
+        '',
+        '### t01 — A',
+        '',
+        'Verificación: código — la suite pasa',
+        '',
+        '  - el caso borde ya cubierto',
+      ].join('\n'),
+    )
+    const block = planBlockOf(doc, 't01')
+    expect(block?.verificacionDetalle).toEqual([])
+    expect(block?.detail).toContain('el caso borde ya cubierto')
+    // Round trip: reparsear lo renderizado no cuelga la prosa de Verificación:.
+    const reparseado = parseWbs(
+      [
+        '## Hito 1 — X',
+        '',
+        '- [ ] t01 — A',
+        '',
+        '## Plan',
+        '',
+        renderPlanBlock(block!),
+      ].join('\n'),
+    )
+    expect(planBlockOf(reparseado, 't01')?.verificacionDetalle).toEqual([])
   })
 
   test('la segunda Verificación: de un bloque queda como texto, no pisa la primera', () => {

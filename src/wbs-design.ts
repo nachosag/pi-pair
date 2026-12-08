@@ -129,8 +129,9 @@ export function parsePlanSection(
     }
     raw.push(line)
     if (line.trim() === '') {
-      // Un blanco corta el `Desvío:`; el detalle conserva sus párrafos.
-      if (mode === 'desvio') mode = 'detail'
+      // Un blanco corta el `Desvío:` y el detalle de `Verificación:`; el
+      // detalle conserva sus párrafos.
+      if (mode === 'desvio' || mode === 'verificacion') mode = 'detail'
       detail.push('')
       continue
     }
