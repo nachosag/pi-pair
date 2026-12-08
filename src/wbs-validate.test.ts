@@ -10,17 +10,16 @@ const TEMPLATE = `## Hito 1 — Foundation
 - [ ] t01 — Set up repo
 - [ ] t02 — Add CI
 
-## Diseño
+## Plan
 
 ### t01 — Set up repo
 
-Check: \`bun test\` verde
-
-Contratos: \`parseWbs(text)\` devuelve el doc.
+Idea: un solo paquete con bun.
+Verificación: código — \`bun test\` verde
 
 ### t02 — Add CI
 
-Check: el workflow corre en el primer push
+Verificación: visual — el workflow corre en el primer push
 `
 
 describe('validateWbs', () => {
@@ -28,19 +27,19 @@ describe('validateWbs', () => {
     expect(validateWbs(parseWbs(TEMPLATE))).toEqual([])
   })
 
-  test('a leaf without a Check: in its block is not an error', () => {
-    // The check gate belongs to /pair:design save, not to /pair:wbs save.
-    const noDesign = validateWbs(
-      parseWbs('## Hito 1 — X\n\n- [ ] t01 — Sin check\n'),
+  test('a leaf without a Verificación: in its block is not an error', () => {
+    // La puerta de la verificación es de /pair:plan guardar, no del guardado de la WBS.
+    const noPlan = validateWbs(
+      parseWbs('## Hito 1 — X\n\n- [ ] t01 — Sin plan\n'),
     )
-    expect(noDesign).toEqual([])
+    expect(noPlan).toEqual([])
 
-    const pendingCheck = validateWbs(
+    const pending = validateWbs(
       parseWbs(
-        '## Hito 1 — X\n\n- [ ] t01 — A\n\n## Diseño\n\n### t01 — A\n\nCheck pendiente.\n',
+        '## Hito 1 — X\n\n- [ ] t01 — A\n\n## Plan\n\n### t01 — A\n\nVerificación: (falta)\n',
       ),
     )
-    expect(pendingCheck).toEqual([])
+    expect(pending).toEqual([])
   })
 
   test('errors on missing milestones, empty milestones and empty titles', () => {
@@ -74,27 +73,51 @@ describe('validateWbs', () => {
     expect(error?.message).toContain('t01')
   })
 
-  test('legacy "título · check" leaves warn with the migration format', () => {
+  test('legacy "título · verificación" leaves warn with the migration format', () => {
     const issues = validateWbs(
       parseWbs('## Hito 1 — X\n\n- [ ] t01 — A · el check viejo\n'),
     )
     const warning = issues.find((i) => i.kind === 'warning')
     expect(warning?.message).toContain('t01')
     expect(warning?.message).toContain(' · ')
-    expect(warning?.message).toContain('## Diseño')
+    expect(warning?.message).toContain('## Plan')
   })
 
-  test('legacy indented detail warns and points at the design block', () => {
+  test('legacy indented detail warns and points at the plan block', () => {
     const issues = validateWbs(
       parseWbs('## Hito 1 — X\n\n- [ ] t01 — A\n  detalle viejo\n'),
     )
     const warning = issues.find(
       (i) => i.kind === 'warning' && i.message.includes('detalle'),
     )
-    expect(warning?.message).toContain('## Diseño')
+    expect(warning?.message).toContain('## Plan')
   })
 
-  test('text under ## Diseño outside a ### tNN block warns', () => {
+  test('text under ## Plan outside a ### tNN block warns', () => {
+    const issues = validateWbs(
+      parseWbs(
+        [
+          '## Hito 1 — X',
+          '',
+          '- [ ] t01 — A',
+          '',
+          '## Plan',
+          '',
+          'Contexto suelto que nadie carga.',
+          '',
+          '### t01 — A',
+          '',
+          'Verificación: el check',
+        ].join('\n'),
+      ),
+    )
+    const warning = issues.find((i) => i.kind === 'warning')
+    expect(warning?.message).toContain('## Plan')
+    expect(warning?.message).toContain('### tNN')
+    expect(issues.filter((i) => i.kind === 'error')).toEqual([])
+  })
+
+  test('text under the legacy ## Diseño outside a block warns too', () => {
     const issues = validateWbs(
       parseWbs(
         [
@@ -104,7 +127,7 @@ describe('validateWbs', () => {
           '',
           '## Diseño',
           '',
-          'Contexto suelto que nadie carga.',
+          'Contexto suelto viejo.',
           '',
           '### t01 — A',
           '',
@@ -113,12 +136,11 @@ describe('validateWbs', () => {
       ),
     )
     const warning = issues.find((i) => i.kind === 'warning')
-    expect(warning?.message).toContain('## Diseño')
-    expect(warning?.message).toContain('### tNN')
+    expect(warning?.message).toContain('## Plan')
     expect(issues.filter((i) => i.kind === 'error')).toEqual([])
   })
 
-  test('a design block whose id matches no leaf is an error', () => {
+  test('a plan block whose id matches no leaf is an error', () => {
     const issues = validateWbs(
       parseWbs(
         [
@@ -126,11 +148,11 @@ describe('validateWbs', () => {
           '',
           '- [ ] t01 — A',
           '',
-          '## Diseño',
+          '## Plan',
           '',
           '### t09 — Hoja fantasma',
           '',
-          'Check: el check',
+          'Verificación: el check',
         ].join('\n'),
       ),
     )
@@ -138,5 +160,29 @@ describe('validateWbs', () => {
       (i) => i.kind === 'error' && i.message.includes('t09'),
     )
     expect(error?.message).toContain('línea 7')
+  })
+
+  test('los mensajes de la WBS hablan de plan y verificación, no de Check', () => {
+    const issues = validateWbs(
+      parseWbs(
+        [
+          '## Hito 1 — X',
+          '',
+          '- [ ] t01 — A · el check viejo',
+          '  detalle viejo',
+          '',
+          '## Plan',
+          '',
+          'Contexto suelto.',
+        ].join('\n'),
+      ),
+    )
+    for (const issue of issues) {
+      const message = issue.message.toLowerCase()
+      expect(message).not.toContain('check')
+      expect(message).not.toContain('diseñ')
+      expect(message).not.toContain('design')
+      expect(message).not.toContain('start')
+    }
   })
 })

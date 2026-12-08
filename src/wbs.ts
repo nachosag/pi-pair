@@ -4,26 +4,28 @@
  * Pair imposes no rigid template for WBS _content_ (workflow.md: "no existen
  * plantillas rígidas"), but the harness must read state: milestones are level-2
  * headings starting with "Hito", deeper headings are sub-milestones, and atomic
- * leaves are one-line checklist items (`- [ ] tNN — título`). The check is not
- * on the leaf: it lives in the leaf's design block under `## Diseño` (see
- * ./wbs-design.ts), with the free technical detail. Everything else is
- * preserved verbatim.
+ * leaves are one-line checklist items (`- [ ] tNN — título`). The verificación
+ * is not on the leaf: it lives in the leaf's plan block under `## Plan` (see
+ * ./wbs-design.ts), with the idea, the motive, the decisions and the free
+ * detail. Everything else is preserved verbatim.
  *
- * Parsing stays lenient with the previous `título · check` format and with
- * legacy indented detail so existing `.pair/wbs/` files keep reading; both are
- * flagged here and warned by the format gate, never rejected.
+ * Parsing stays lenient with the previous `título · verificación` format, with
+ * legacy indented detail and with the old `## Diseño` + `Check:` section, so
+ * existing `.pair/wbs/` files keep reading; the first two are flagged here and
+ * warned by the format gate, and `## Plan` wins when both sections exist. None
+ * of it is ever rejected.
  */
 
-import type { WbsDesignBlock } from './wbs-design.ts'
+import type { WbsPlanBlock } from './wbs-design.ts'
 
-import { withPendingDesignBlock } from './wbs-add.ts'
+import { withPendingPlanBlock } from './wbs-add.ts'
 import {
-  DESIGN_HEADING,
   LEAF_ID,
+  PLAN_SECTION_HEADING,
   SECTION_HEADING,
   normalizeLeafId,
-  readDesign,
-  stripDesignSection,
+  readPlan,
+  stripPlanSection,
 } from './wbs-design.ts'
 
 export interface WbsLeaf {
@@ -45,9 +47,9 @@ export interface WbsMilestone {
   startLine: number
   endLine: number // exclusive
   leaves: WbsLeaf[]
-  designBlocks: WbsDesignBlock[]
-  /** Text under `## Diseño` outside every block: warned, never loaded. */
-  looseDesignText: string
+  planBlocks: WbsPlanBlock[]
+  /** Text under `## Plan` outside every block: warned, never loaded. */
+  loosePlanText: string
 }
 
 export interface WbsDoc {
@@ -92,18 +94,18 @@ export function parseWbs(text: string): WbsDoc {
   const milestones: WbsMilestone[] = []
   let idlessLeaves = 0
   let current: WbsMilestone | null = null
-  // The `## Diseño` note lives inside the milestone file but is free text:
-  // checklist syntax inside it is NOT WBS state, only design blocks are read.
-  let inDesign = false
+  // The plan section lives inside the milestone file but is free text:
+  // checklist syntax inside it is NOT WBS state, only plan blocks are read.
+  let inPlan = false
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? ''
-    if (DESIGN_HEADING.test(line)) {
-      inDesign = true
+    if (PLAN_SECTION_HEADING.test(line)) {
+      inPlan = true
       continue
     }
-    if (inDesign) {
+    if (inPlan) {
       if (!SECTION_HEADING.test(line)) continue
-      inDesign = false
+      inPlan = false
     }
     const heading = line.match(MILESTONE_HEADING)
     if (heading) {
@@ -116,8 +118,8 @@ export function parseWbs(text: string): WbsDoc {
         startLine: i,
         endLine: lines.length,
         leaves: [],
-        designBlocks: [],
-        looseDesignText: '',
+        planBlocks: [],
+        loosePlanText: '',
       }
       milestones.push(current)
       continue
@@ -134,26 +136,26 @@ export function parseWbs(text: string): WbsDoc {
       current.leaves.push(parsed)
     }
     // Sub-milestone headings and free text are preserved in the raw lines;
-    // only execution state (leaves and design blocks) is structured.
+    // only execution state (leaves and plan blocks) is structured.
   }
   for (const milestone of milestones) {
-    const design = readDesign(lines, milestone.startLine, milestone.endLine)
-    if (!design) continue
-    milestone.designBlocks = design.blocks
-    milestone.looseDesignText = design.looseDesignText
+    const plan = readPlan(lines, milestone.startLine, milestone.endLine)
+    if (!plan) continue
+    milestone.planBlocks = plan.blocks
+    milestone.loosePlanText = plan.loosePlanText
   }
   return { milestones, idlessLeaves }
 }
 
 /**
- * The milestone prose without its leaves, their legacy detail or the design
- * note: what /pair:start shows as the milestone context. This is the only place
- * a milestone carries prose, so it is read whole and once.
+ * The milestone prose without its leaves, their legacy detail or the plan note:
+ * what /pair:arrancar shows as the milestone context. This is the only place a
+ * milestone carries prose, so it is read whole and once.
  */
 export function milestoneContext(text: string): string {
   const kept: string[] = []
   let inLeafBlock = false
-  for (const line of stripDesignSection(text).split('\n')) {
+  for (const line of stripPlanSection(text).split('\n')) {
     if (LEAF_ITEM.test(line)) {
       inLeafBlock = true
       continue
@@ -215,7 +217,7 @@ export function markLeafDone(
   return { ok: false, error: `No encontré la hoja ${id} en la WBS.` }
 }
 
-/** Append a one-line leaf under a milestone and open its pending design block. */
+/** Append a one-line leaf under a milestone and open its pending plan block. */
 export function addLeaf(
   text: string,
   milestoneNumber: number,
@@ -250,11 +252,14 @@ export function addLeaf(
     startLine: milestone.startLine,
     endLine: milestone.endLine + 1,
   }
-  const out = withPendingDesignBlock(lines, range, id, cleanTitle).join('\n')
+  const out = withPendingPlanBlock(lines, range, id, cleanTitle).join('\n')
   return { ok: true, text: out, id }
 }
 
-/** First milestone that still has pending leaves, for /pair:start without args. */
+/**
+ * First milestone that still has pending leaves, for /pair:arrancar without
+ * args.
+ */
 export function currentMilestone(doc: WbsDoc): WbsMilestone | null {
   return doc.milestones.find((m) => !milestoneIsDone(m)) ?? null
 }
@@ -270,13 +275,13 @@ export function findLeafById(
   return null
 }
 
-// The design API lives in ./wbs-design.ts; re-exported so callers keep a single
-// envelope import (`from './wbs.ts'`), as /pair:design, /pair:start and
-// /pair:task already do.
+// The plan API lives in ./wbs-design.ts; re-exported so callers keep a single
+// envelope import (`from './wbs.ts'`), as /pair:plan, /pair:arrancar and
+// /pair:tarea already do.
 export {
-  designBlockOf,
-  leafCheck,
-  leafHasCheck,
-  stripDesignSection,
+  leafHasVerificacion,
+  leafVerificacion,
+  planBlockOf,
+  stripPlanSection,
 } from './wbs-design.ts'
-export type { WbsDesignBlock }
+export type { WbsPlanBlock }

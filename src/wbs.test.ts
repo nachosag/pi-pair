@@ -4,8 +4,8 @@ import {
   addLeaf,
   currentMilestone,
   findLeafById,
-  leafCheck,
-  leafHasCheck,
+  leafHasVerificacion,
+  leafVerificacion,
   markLeafDone,
   milestoneContext,
   milestoneIsDone,
@@ -27,29 +27,30 @@ const SAMPLE = `# WBS — Demo
 
 - [ ] t03 — Endpoint list
 
-## Diseño
+## Plan
 
 ### t01 — Set up repo
 
-Check: \`bun test\` verde
+Idea: un solo paquete con bun.
+Verificación: código — \`bun test\` verde
 
 ### t02 — Add CI
 
-Check: el workflow corre en el primer push
+Verificación: visual — el workflow corre en el primer push
 
 ### t03 — Endpoint list
 
-Check: GET /api devuelve 200
+Verificación: código — GET /api devuelve 200
 
 ## Hito 2 — UI
 
 - [ ] t04 — Login screen
 
-## Diseño
+## Plan
 
 ### t04 — Login screen
 
-Check: el formulario guarda y recarga con la sesión
+Verificación: visual — el formulario guarda y recarga con la sesión
 `
 
 describe('parseWbs', () => {
@@ -99,17 +100,18 @@ describe('parseWbs', () => {
     expect(doc.idlessLeaves).toBe(1)
   })
 
-  test('a design checklist is not an execution leaf', () => {
+  test('a plan checklist is not an execution leaf', () => {
     const doc = parseWbs(
       [
         '## Hito 1 — X',
         '',
         '- [ ] t01 — A',
         '',
-        '## Diseño',
+        '## Plan',
         '',
         '### t01 — A',
         '',
+        'Decisiones:',
         '- [ ] fake — inyectada',
       ].join('\n'),
     )
@@ -133,11 +135,11 @@ describe('parseWbs', () => {
     expect(findLeafById(doc, 't99')).toBeNull()
   })
 
-  test('the design API is reachable from the envelope module', () => {
-    // /pair:design, /pair:start and /pair:task import everything from './wbs.ts'.
+  test('the plan API is reachable from the envelope module', () => {
+    // /pair:plan, /pair:arrancar y /pair:tarea importan todo desde './wbs.ts'.
     const doc = parseWbs(SAMPLE)
-    expect(leafCheck(doc, 't01')).toBe('`bun test` verde')
-    expect(leafHasCheck(doc, 't01')).toBe(true)
+    expect(leafVerificacion(doc, 't01')).toBe('código — `bun test` verde')
+    expect(leafHasVerificacion(doc, 't01')).toBe(true)
   })
 })
 
@@ -150,7 +152,7 @@ describe('markLeafDone', () => {
       expect(result.text).toContain('## Hito 2 — UI')
       expect(result.text).toContain('- [ ] t03 — Endpoint list')
       expect(result.text).toContain('### t01 — Set up repo')
-      expect(result.text).toContain('Check: `bun test` verde')
+      expect(result.text).toContain('Verificación: código — `bun test` verde')
     }
   })
 
@@ -174,32 +176,34 @@ describe('addLeaf', () => {
     }
   })
 
-  test('opens the leaf design block with an empty Check:, pending by design', () => {
+  test('opens the leaf plan block with a pending Verificación: placeholder', () => {
     const result = addLeaf(SAMPLE, 2, 'New task')
     expect(result.ok).toBe(true)
     if (!result.ok) return
     const doc = parseWbs(result.text)
-    const block = doc.milestones[1]?.designBlocks.find((b) => b.id === 't05')
+    const block = doc.milestones[1]?.planBlocks.find((b) => b.id === 't05')
     expect(block?.title).toBe('New task')
-    // An empty Check: is what the design gate rejects: the change is not closed.
-    expect(block?.check).toBeNull()
-    expect(leafHasCheck(doc, 't05')).toBe(false)
-    // The block lands inside Hito 2's section, not Hito 1's.
-    expect(doc.milestones[0]?.designBlocks.map((b) => b.id)).toEqual([
+    // El placeholder es trabajo pendiente, no una verificación: la puerta lo rechaza.
+    expect(block?.verificacion).toBeNull()
+    expect(leafHasVerificacion(doc, 't05')).toBe(false)
+    // El bloque cae dentro de la sección del Hito 2, no en la del Hito 1.
+    expect(doc.milestones[0]?.planBlocks.map((b) => b.id)).toEqual([
       't01',
       't02',
       't03',
     ])
   })
 
-  test('a milestone without ## Diseño gets the section for its new block', () => {
+  test('a milestone without a plan section gets the section for its new block', () => {
     const result = addLeaf('## Hito 1 — X\n\n- [ ] t01 — A\n', 1, 'B')
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.text).toContain('- [ ] t02 — B')
-    expect(result.text).toContain('## Diseño')
+    expect(result.text).toContain('## Plan')
+    expect(result.text).not.toContain('## Diseño')
     expect(result.text).toContain('### t02 — B')
-    expect(leafHasCheck(parseWbs(result.text), 't02')).toBe(false)
+    expect(result.text).toContain('Verificación: (falta)')
+    expect(leafHasVerificacion(parseWbs(result.text), 't02')).toBe(false)
   })
 
   test('a leaf needs a title', () => {
@@ -214,7 +218,7 @@ describe('addLeaf', () => {
 })
 
 describe('milestoneContext', () => {
-  test('keeps the milestone prose and drops leaves, detail and design', () => {
+  test('keeps the milestone prose and drops leaves, detail and plan', () => {
     const text = [
       '## Hito 1 — X',
       '',
@@ -224,11 +228,12 @@ describe('milestoneContext', () => {
       '  detalle viejo que se migra',
       '- [x] t02 — B',
       '',
-      '## Diseño',
+      '## Plan',
       '',
       '### t01 — A',
       '',
-      'Check: el check de A',
+      'Idea: la idea de A.',
+      'Verificación: código — el check de A',
       '',
       'Contratos cerrados.',
     ].join('\n')
@@ -237,7 +242,7 @@ describe('milestoneContext', () => {
     expect(context).not.toContain('t01')
     expect(context).not.toContain('detalle viejo')
     expect(context).not.toContain('Contratos cerrados.')
-    expect(context).not.toContain('Check:')
+    expect(context).not.toContain('Verificación:')
     expect(context).not.toContain('## Hito 1')
   })
 })

@@ -4,10 +4,11 @@
  * It is a pass over the parsed document, not part of parsing: the envelope is
  * read leniently (free text is preserved verbatim) and only this gate decides
  * that a milestone file is structurally sound. It checks structure only —unique
- * leaf IDs, titles that say what to do, no legacy `título · check` line, no
- * legacy indented detail, `## Diseño` made only of `### tNN` blocks, every
- * block backed by a leaf—. The check of each leaf is NOT validated here: the
- * atomicity gate lives in `/pair:design save` (Fase 3), not in the WBS save.
+ * leaf IDs, titles that say what to do, no legacy `título · verificación` line,
+ * no legacy indented detail, `## Plan` made only of `### tNN` blocks, every
+ * block backed by a leaf—. The verificación of each leaf is NOT validated here:
+ * the atomicity gate lives in `/pair:plan guardar` (Fase 3), not in the WBS
+ * save.
  */
 
 import type { WbsDoc } from './wbs.ts'
@@ -59,27 +60,27 @@ export function validateWbs(doc: WbsDoc): WbsIssue[] {
       if (leaf.legacyFormat) {
         issues.push({
           kind: 'warning',
-          message: `Hoja ${leaf.id ?? 'sin ID'} con formato viejo 'título · check' ${where}: la hoja es una línea '- [ ] tNN — título' y el check vive en su bloque '### tNN' de '## Diseño'.`,
+          message: `Hoja ${leaf.id ?? 'sin ID'} con formato viejo 'título · verificación' ${where}: la hoja es una línea '- [ ] tNN — título' y la verificación vive en su bloque '### tNN' de '## Plan'.`,
         })
       }
       if (leaf.hasDetail) {
         issues.push({
           kind: 'warning',
-          message: `Hoja ${leaf.id ?? 'sin ID'} con detalle debajo ${where}: la hoja es una línea y el detalle técnico largo vive en su bloque '### tNN' de '## Diseño'.`,
+          message: `Hoja ${leaf.id ?? 'sin ID'} con detalle debajo ${where}: la hoja es una línea y el detalle técnico largo vive en su bloque '### tNN' de '## Plan'.`,
         })
       }
     }
-    for (const block of m.designBlocks) {
+    for (const block of m.planBlocks) {
       if (leafIds.has(block.id)) continue
       issues.push({
         kind: 'error',
-        message: `El bloque '### ${block.id} — ${block.title}' (línea ${block.lineIndex + 1}) del hito "${m.title}" no corresponde a ninguna hoja: '## Diseño' solo contiene bloques de las hojas del hito.`,
+        message: `El bloque '### ${block.id} — ${block.title}' (línea ${block.lineIndex + 1}) del hito "${m.title}" no corresponde a ninguna hoja: '## Plan' solo contiene bloques de las hojas del hito.`,
       })
     }
-    if (m.looseDesignText !== '') {
+    if (m.loosePlanText !== '') {
       issues.push({
         kind: 'warning',
-        message: `Texto suelto bajo '## Diseño' fuera de un bloque '### tNN' en el hito "${m.title}": no se carga al arrancar la sesión. Movelo a la prosa del encabezado del hito o a un bloque '### tNN'.`,
+        message: `Texto suelto bajo '## Plan' fuera de un bloque '### tNN' en el hito "${m.title}": no se carga al arrancar la sesión. Movelo a la prosa del encabezado del hito o a un bloque '### tNN'.`,
       })
     }
   }
