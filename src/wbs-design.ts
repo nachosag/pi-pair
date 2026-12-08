@@ -1,229 +1,288 @@
 /**
- * The `## Diseño` section of a milestone file: one `### tNN — título` block per
- * leaf, with its one-line `Check:` and the free technical detail.
+ * El bloque `### tNN` de un hito: la idea elegida, su motivo, las decisiones ya
+ * tomadas y la `Verificación:` de un renglón con su detalle indentado. Parsear,
+ * buscar y verificar un bloque vive acá; el renderer, en ./wbs-plan-render.ts,
+ * y el formato en disco —secciones y etiquetas— en ./wbs-plan.ts. Este módulo
+ * re-exporta los dos, así que ningún llamador cambia de import.
  *
- * It is the only place a leaf's design lives: the leaf line says what to do and
- * nothing else. Anything under `## Diseño` that is not a `### tNN` block is
- * loose text — it is detected so the harness can warn about it, and it is never
- * loaded as design.
- *
- * This module imports types only from ./wbs.ts, so the envelope can depend on
- * the design parsing without an import cycle.
+ * Es el único lugar donde vive el plan de una hoja: la línea de la hoja dice
+ * qué hacer y nada más. El formato viejo (`## Diseño`, `Check:`) se sigue
+ * leyendo, con `## Plan` ganando si están las dos.
  */
 
 import type { WbsDoc } from './wbs.ts'
 
-/** One `### tNN — título` block of the milestone's `## Diseño` section. */
-export interface WbsDesignBlock {
-  /** Only `### tNN` headings open a block, so the id is never missing. */
+import {
+  BLOCK_HEADING,
+  BULLET,
+  type BlockMode,
+  DECISIONES_LINE,
+  DESVIO_LINE,
+  IDEA_LINE,
+  INDENTED,
+  LEAF_ID,
+  LEGACY_CHECK_LINE,
+  MISSING_VERIFICACION,
+  MOTIVO_LINE,
+  VERIFICACION_LINE,
+  isPlanLabel,
+  joinWrapped,
+  normalizeLeafId,
+  planSectionIn,
+} from './wbs-plan.ts'
+
+/** Un bloque `### tNN — título` de la sección de plan del hito. */
+export interface WbsPlanBlock {
+  /** Solo un heading `### tNN` abre un bloque, así que el id nunca falta. */
   id: string
   title: string
-  /** The first `Check:` line: the leaf's done / not-done rule. */
-  check: string | null
-  /** Free technical detail: contracts, edge cases, boundaries. */
+  /**
+   * `Idea:` (el enfoque elegido) y `Motivo:` (por qué se eligió): pueden
+   * faltar.
+   */
+  idea: string | null
+  motivo: string | null
+  /** Ítems de `Decisiones:`, uno por línea `- `. Vacío si el label no está. */
+  decisiones: string[]
+  /** La línea `Verificación:` (o el viejo `Check:`) y su detalle indentado. */
+  verificacion: string | null
+  verificacionDetalle: string[]
+  /**
+   * `Desvío:` tal como se escribió y el detalle técnico que ningún label se
+   * lleva.
+   */
+  desvio: string[]
   detail: string
+  /** El bloque tal como se escribió y el índice de su heading `### tNN`. */
+  raw: string
   lineIndex: number
 }
 
-export const DESIGN_HEADING = /^##\s+Diseño\b/u
-export const SECTION_HEADING = /^##\s+/u
-const BLOCK_HEADING = /^###\s+(.*)$/u
-const CHECK_LINE = /^\s*Check:\s*(.*)$/u
 /**
- * What a rendered block carries when its leaf has no check yet. It is a
- * placeholder, never a check: the parser reads it back as a missing check, so a
- * note repeating it cannot pass the atomicity gate (./store-design.ts).
+ * Los bloques `### tNN` de una sección de plan, más el texto que quedó fuera de
+ * bloque (solo se guarda para que la puerta de formato avise).
  */
-export const MISSING_CHECK = '(falta)'
-/** Leaf id and its optional separator: `tNN`, `tNN — título`, `tNN - título`. */
-export const LEAF_ID = /^t(\d+)\b\s*(?:[—–-]\s*)?(.*)$/u
-
-/** `t3` → `t03`: leaf ids are compared and printed zero-padded. */
-export function normalizeLeafId(raw: string): string {
-  return `t${String(Number(raw)).padStart(2, '0')}`
-}
-
-/**
- * One `## Diseño` section: its `### tNN` blocks plus any text sitting outside a
- * block (kept only so the format gate can warn about it).
- */
-export function parseDesignSection(
+export function parsePlanSection(
   lines: string[],
   startLine: number,
-): { blocks: WbsDesignBlock[]; looseDesignText: string } {
-  const blocks: WbsDesignBlock[] = []
+): { blocks: WbsPlanBlock[]; loosePlanText: string } {
+  const blocks: WbsPlanBlock[] = []
   const loose: string[] = []
-  let block: WbsDesignBlock | null = null
-  let sawCheck = false
+  let block: WbsPlanBlock | null = null
+  let raw: string[] = []
+  let detail: string[] = []
+  let mode: BlockMode = 'detail'
+  let legacyCheck: string | null = null
+  let legacyCheckSeen = false
+  let sawLegacyCheck = false
+  let sawVerificacion = false
+
+  const closeBlock = (): void => {
+    if (!block) return
+    // Con una `Verificación:` presente —aun `(falta)`— el `Check:` no aporta.
+    const placeholder = sawVerificacion && legacyCheckSeen
+    block.verificacion = placeholder
+      ? (block.verificacion ?? MISSING_VERIFICACION)
+      : (block.verificacion ?? legacyCheck)
+    block.detail = detail.join('\n').trim()
+    block.raw = raw.join('\n').trim()
+    block = null
+  }
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? ''
     const heading = line.match(BLOCK_HEADING)
     if (heading) {
-      const rest = (heading[1] ?? '').trim()
-      const idMatch = rest.match(LEAF_ID)
+      closeBlock()
+      const idMatch = (heading[1] ?? '').trim().match(LEAF_ID)
       if (!idMatch) {
-        // `## Diseño` is blocks per leaf and nothing else: any other heading is
-        // free text, and free text there is warned.
-        block = null
+        // La sección es un bloque por hoja: otro heading es texto suelto.
         loose.push(line)
         continue
       }
       block = {
         id: normalizeLeafId(idMatch[1] ?? ''),
         title: (idMatch[2] ?? '').trim(),
-        check: null,
+        idea: null,
+        motivo: null,
+        decisiones: [],
+        verificacion: null,
+        verificacionDetalle: [],
+        desvio: [],
         detail: '',
+        raw: '',
         lineIndex: startLine + i,
       }
       blocks.push(block)
-      sawCheck = false
+      raw = []
+      detail = []
+      mode = 'detail'
+      legacyCheck = null
+      legacyCheckSeen = false
+      sawLegacyCheck = false
+      sawVerificacion = false
       continue
     }
     if (!block) {
       if (line.trim() !== '') loose.push(line)
       continue
     }
-    const check = line.match(CHECK_LINE)
-    if (check && !sawCheck) {
-      const value = (check[1] ?? '').trim()
-      block.check = value === '' || value === MISSING_CHECK ? null : value
-      sawCheck = true
+    raw.push(line)
+    if (line.trim() === '') {
+      // Un blanco corta el `Desvío:`; el detalle conserva sus párrafos.
+      if (mode === 'desvio') mode = 'detail'
+      detail.push('')
       continue
     }
-    block.detail = block.detail === '' ? line : `${block.detail}\n${line}`
+
+    const decisions = line.match(DECISIONES_LINE)
+    if (decisions) {
+      mode = 'decisiones'
+      // `Decisiones: una sola` en el mismo renglón es una decisión, no se pierde.
+      const value = (decisions[1] ?? '').trim()
+      if (value !== '') block.decisiones.push(value)
+      continue
+    }
+    const desvio = line.match(DESVIO_LINE)
+    if (desvio) {
+      mode = 'desvio'
+      const value = (desvio[1] ?? '').trim()
+      if (value !== '') block.desvio.push(value)
+      continue
+    }
+    const idea = line.match(IDEA_LINE)
+    if (idea) {
+      mode = 'idea'
+      block.idea = joinWrapped(block.idea, idea[1] ?? '')
+      continue
+    }
+    const motivo = line.match(MOTIVO_LINE)
+    if (motivo) {
+      mode = 'motivo'
+      block.motivo = joinWrapped(block.motivo, motivo[1] ?? '')
+      continue
+    }
+    const verificacion = line.match(VERIFICACION_LINE)
+    const check = verificacion ? null : line.match(LEGACY_CHECK_LINE)
+    if (verificacion || check) {
+      const text = ((verificacion ?? check)?.[1] ?? '').trim()
+      const value = text === '' || text === MISSING_VERIFICACION ? null : text
+      // La primera de cada etiqueta gana y una repetida queda como detalle; el
+      // `Check:` viejo nunca le gana a una `Verificación:`, aunque sea `(falta)`.
+      if (verificacion) {
+        if (sawVerificacion) {
+          mode = 'detail'
+          detail.push(line.trimEnd())
+        } else {
+          sawVerificacion = true
+          block.verificacion = value
+          mode = 'verificacion'
+        }
+      } else {
+        legacyCheckSeen = true
+        if (sawVerificacion || sawLegacyCheck) {
+          mode = 'detail'
+          detail.push(line.trimEnd())
+        } else {
+          sawLegacyCheck = true
+          legacyCheck = value
+          mode = 'verificacion'
+        }
+      }
+      continue
+    }
+
+    switch (mode) {
+      case 'idea':
+        block.idea = joinWrapped(block.idea, line)
+        break
+      case 'motivo':
+        block.motivo = joinWrapped(block.motivo, line)
+        break
+      case 'decisiones': {
+        const item = line.match(BULLET)
+        if (item) block.decisiones.push((item[1] ?? '').trim())
+        else detail.push(line.trimEnd())
+        break
+      }
+      case 'verificacion':
+        if (INDENTED.test(line)) block.verificacionDetalle.push(line.trim())
+        else detail.push(line.trimEnd())
+        break
+      case 'desvio':
+        // Una etiqueta ajena cierra el Desvío: la prosa técnica no es desviación.
+        if (isPlanLabel(line)) {
+          mode = 'detail'
+          detail.push(line.trimEnd())
+        } else {
+          block.desvio.push(line.trim())
+        }
+        break
+      default:
+        detail.push(line.trimEnd())
+    }
   }
-  for (const b of blocks) b.detail = b.detail.trim()
-  const looseDesignText = loose
+  closeBlock()
+
+  const joined = loose
     .join('\n')
     .replaceAll(/\n{3,}/gu, '\n\n')
     .trim()
-  return { blocks, looseDesignText }
+  return { blocks, loosePlanText: joined }
 }
 
-/** The `## Diseño` section inside a window of the file lines. */
-export interface DesignSection {
-  /** Index of the `## Diseño` heading line. */
-  headingLine: number
-  /** First line after the section, exclusive: the next `##` heading or `end`. */
-  endLine: number
-}
-
-/**
- * The `## Diseño` section inside `lines[from, end)`: its heading line and where
- * it ends (exclusive). `null` when that window has no such heading.
- *
- * This is the only scan of the section. The design parser, the storage envelope
- * (./store.ts) and the hot leaf edits (./wbs-add.ts) all call it, so the three
- * agree on the boundary: the section runs from its heading to the next level-2
- * heading, or to the end of the window.
- */
-export function designSectionIn(
-  lines: string[],
-  from = 0,
-  end = lines.length,
-): DesignSection | null {
-  const stop = Math.min(end, lines.length)
-  let headingLine = -1
-  for (let i = from; i < stop; i++) {
-    if (DESIGN_HEADING.test(lines[i] ?? '')) {
-      headingLine = i
-      break
-    }
-  }
-  if (headingLine === -1) return null
-  let endLine = headingLine + 1
-  while (endLine < stop && !SECTION_HEADING.test(lines[endLine] ?? ''))
-    endLine++
-  return { headingLine, endLine }
-}
-
-/** The `## Diseño` section of one milestone, read from its own line range. */
-export function readDesign(
+/** La sección de plan de un hito, leída de su propio rango de líneas. */
+export function readPlan(
   lines: string[],
   startLine: number,
   endLine: number,
-): { blocks: WbsDesignBlock[]; looseDesignText: string } | null {
-  const section = designSectionIn(lines, startLine, endLine)
+): { blocks: WbsPlanBlock[]; loosePlanText: string } | null {
+  const section = planSectionIn(lines, startLine, endLine)
   if (section === null) return null
   const from = section.headingLine + 1
-  return parseDesignSection(lines.slice(from, section.endLine), from)
+  return parsePlanSection(lines.slice(from, section.endLine), from)
 }
 
 /**
- * Milestone text without the `## Diseño` section (the design is passed
- * separately, so including it in the slice would duplicate it).
+ * El bloque de plan de una hoja, si el archivo del hito lo tiene. Se busca solo
+ * en el hito dueño de la hoja (los ids se repiten entre hitos): un homónimo de
+ * otro hito no es el plan de esta hoja, y el dueño es el primero que la tiene,
+ * el mismo orden que ./wbs.ts `findLeafById`.
  */
-export function stripDesignSection(text: string): string {
-  const kept: string[] = []
-  let inDesign = false
-  for (const line of text.split('\n')) {
-    if (DESIGN_HEADING.test(line)) {
-      inDesign = true
-      continue
-    }
-    if (inDesign) {
-      if (SECTION_HEADING.test(line)) inDesign = false
-      else continue
-    }
-    kept.push(line)
-  }
-  return kept
-    .join('\n')
-    .replace(/\n{3,}$/u, '\n')
-    .trim()
-}
-
-/**
- * The `## Diseño` block of one leaf, if the milestone file has it.
- *
- * Leaf ids repeat across milestones (one file may hold several), so the block
- * is looked up only in the milestone that owns the leaf: a homonym block in
- * another milestone is not this leaf's design. The owning milestone is the
- * first that has the leaf, the same order ./wbs.ts `findLeafById` uses.
- */
-export function designBlockOf(
-  doc: WbsDoc,
-  leafId: string,
-): WbsDesignBlock | null {
+export function planBlockOf(doc: WbsDoc, leafId: string): WbsPlanBlock | null {
   for (const milestone of doc.milestones) {
     if (!milestone.leaves.some((l) => l.id === leafId)) continue
-    return milestone.designBlocks.find((b) => b.id === leafId) ?? null
+    return milestone.planBlocks.find((b) => b.id === leafId) ?? null
   }
   return null
 }
 
-/** The leaf's one-line check, read from its design block. */
-export function leafCheck(doc: WbsDoc, leafId: string): string | null {
-  return designBlockOf(doc, leafId)?.check ?? null
+/** La verificación de un renglón de la hoja, leída de su bloque de plan. */
+export function leafVerificacion(doc: WbsDoc, leafId: string): string | null {
+  return planBlockOf(doc, leafId)?.verificacion ?? null
 }
 
 /**
- * Whether a block can be used as the leaf's contract: it needs its real
- * one-line check. A missing check reads as `null` in the block, never as the
- * placeholder, so every caller that refuses an undesigned leaf shares this one
- * rule.
+ * Si el bloque sirve como contrato de la hoja: necesita su `Verificación:` real
+ * de un renglón. Ausente y placeholder se leen igual —no confirmada—, una sola
+ * regla para todo caller que rechaza una hoja sin planificar.
  */
-export function blockHasCheck(
-  block: WbsDesignBlock | null,
-): block is WbsDesignBlock & { check: string } {
-  return block !== null && block.check !== null
+export function blockHasVerificacion(
+  block: WbsPlanBlock | null,
+): block is WbsPlanBlock & { verificacion: string } {
+  return (
+    block !== null &&
+    block.verificacion !== null &&
+    block.verificacion !== MISSING_VERIFICACION
+  )
 }
 
-/** Whether the leaf has its check, i.e. whether it can be worked and closed. */
-export function leafHasCheck(doc: WbsDoc, leafId: string): boolean {
-  return blockHasCheck(designBlockOf(doc, leafId))
+/** Si la hoja tiene su verificación, o sea si se puede trabajar y cerrar. */
+export function leafHasVerificacion(doc: WbsDoc, leafId: string): boolean {
+  return blockHasVerificacion(planBlockOf(doc, leafId))
 }
 
-/**
- * One `### tNN` block as text, for the note, `## Diseño` and the messages: the
- * single renderer, so a leaf without a check is always written the same way —
- * the `(falta)` placeholder, which reads back as a missing check.
- */
-export function renderDesignBlock(block: WbsDesignBlock): string {
-  return [
-    `### ${block.id} — ${block.title}`,
-    '',
-    `Check: ${block.check ?? MISSING_CHECK}`,
-    ...(block.detail === '' ? [] : ['', block.detail]),
-  ].join('\n')
-}
+// El renderer (./wbs-plan-render.ts) y el formato en disco (./wbs-plan.ts) se
+// re-exportan para que los llamadores sigan importando todo desde acá.
+export * from './wbs-plan-render.ts'
+export * from './wbs-plan.ts'
