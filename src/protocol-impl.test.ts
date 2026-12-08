@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import type { WbsDesignBlock } from './wbs-design.ts'
+import type { WbsPlanBlock } from './wbs-design.ts'
 
 import { DEFAULT_CONFIG } from './config.ts'
 import {
@@ -10,18 +10,30 @@ import {
   milestoneCloseMessage,
 } from './protocol-impl.ts'
 
-const loginBlock: WbsDesignBlock = {
+const loginBlock: WbsPlanBlock = {
   id: 't02',
   title: 'Login',
-  check: 'el formulario guarda',
+  idea: 'una sesión con cookie firmada',
+  motivo: 'el equipo ya la conoce',
+  decisiones: ['el error vuelve 409 y no 400: el mail existe'],
+  verificacion: 'código — el formulario guarda',
+  verificacionDetalle: ['- dos altas con el mismo mail dejan un solo registro'],
+  desvio: [],
   detail: 'Contrato: POST /login devuelve 200.',
+  raw: '',
   lineIndex: 12,
 }
-const pendingBlock: WbsDesignBlock = {
+const pendingBlock: WbsPlanBlock = {
   id: 't03',
   title: 'Logout',
-  check: null,
+  idea: null,
+  motivo: null,
+  decisiones: [],
+  verificacion: null,
+  verificacionDetalle: [],
+  desvio: [],
   detail: '',
+  raw: '',
   lineIndex: 20,
 }
 
@@ -38,7 +50,7 @@ describe('Arranque de hito: estado, no reglas', () => {
     milestoneTitle: 'Autenticación',
     leaves,
     leaf,
-    looseDesignText: null,
+    loosePlanText: null,
   }
 
   test('el arranque no repite las reglas que ya viven en la skill', () => {
@@ -46,7 +58,7 @@ describe('Arranque de hito: estado, no reglas', () => {
     expect(msg).not.toContain('Modo navegador ACTIVO')
     expect(msg).not.toContain('tenés prohibido modificar código')
     expect(msg).not.toContain('no reabrís debates')
-    expect(msg).not.toContain('/pair:done')
+    expect(msg).not.toContain('/pair:listo')
   })
 
   test('el arranque lleva el estado volátil: hito, config y conteo', () => {
@@ -59,13 +71,13 @@ describe('Arranque de hito: estado, no reglas', () => {
     expect(msg).not.toContain('implementador')
   })
 
-  test('por_hito indexa las hojas con id, título y estado, sin check', () => {
+  test('por_hito indexa las hojas con id, título y estado, sin verificación', () => {
     const msg = hydrationMessage({ ...base, config: hitoConfig })
     expect(msg).toContain('- [x] t01 — Modelo de usuario')
     expect(msg).toContain('- [ ] t02 — Login')
     expect(msg).toContain('- [ ] t03 — Logout')
-    expect(msg).toContain('/pair:task tNN')
-    // The check lives in the design block, never on the leaf line.
+    expect(msg).toContain('/pair:tarea tNN')
+    // The verificación lives in the plan block, never on the leaf line.
     expect(msg).not.toContain('·')
     expect(msg).not.toContain('- [ ] t02 — Login · el formulario guarda')
   })
@@ -80,11 +92,29 @@ describe('Arranque de hito: estado, no reglas', () => {
     expect(msg).toContain('Por qué este hito primero')
     expect(msg).toContain('Hoja en curso: t02 — Login')
     expect(msg).toContain('### t02 — Login')
-    expect(msg).toContain('Check: el formulario guarda')
+    expect(msg).toContain('Idea: una sesión con cookie firmada')
+    expect(msg).toContain('Motivo: el equipo ya la conoce')
+    expect(msg).toContain('- el error vuelve 409 y no 400')
+    expect(msg).toContain('Verificación: código — el formulario guarda')
+    expect(msg).toContain('dos altas con el mismo mail dejan un solo registro')
     expect(msg).toContain('Contrato: POST /login devuelve 200.')
     expect(msg).not.toContain('### t03')
-    expect(msg).not.toContain('## Diseño')
+    expect(msg).not.toContain('## Plan')
     expect(msg).not.toContain('pasos de la hoja')
+  })
+
+  test('la idea, el motivo, las decisiones y la verificación van en ese orden', () => {
+    const msg = hydrationMessage({ ...base, config: hitoConfig })
+    const idea = msg.indexOf('Idea: una sesión con cookie firmada')
+    const motivo = msg.indexOf('Motivo: el equipo ya la conoce')
+    const decisiones = msg.indexOf('el error vuelve 409 y no 400')
+    const verificacion = msg.indexOf(
+      'Verificación: código — el formulario guarda',
+    )
+    expect(idea).toBeGreaterThan(-1)
+    expect(motivo).toBeGreaterThan(idea)
+    expect(decisiones).toBeGreaterThan(motivo)
+    expect(verificacion).toBeGreaterThan(decisiones)
   })
 
   test('por_tarea no indexa el hito: la sesión es esa hoja', () => {
@@ -96,20 +126,21 @@ describe('Arranque de hito: estado, no reglas', () => {
     expect(msg).not.toContain('t01')
     expect(msg).not.toContain('t03')
     expect(msg).toContain('Hoja en curso: t02 — Login')
-    expect(msg).toContain('Check: el formulario guarda')
+    expect(msg).toContain('Verificación: código — el formulario guarda')
   })
 
-  test('por_tarea anuncia la hoja y propone los pasos de la hoja', () => {
+  test('por_tarea deriva los pasos de la hoja de su bloque de plan', () => {
     const msg = hydrationMessage({
       ...base,
       config: { ...hitoConfig, sesion: 'por_tarea' },
     })
     expect(msg).toContain('pasos de la hoja')
+    expect(msg).toContain('su idea, sus decisiones y su verificación')
     expect(msg).toContain('no los persistas')
     expect(msg).not.toContain('plan de tarea')
   })
 
-  test('sin bloque de diseño el arranque pide /pair:design y no lo inventa', () => {
+  test('sin Verificación: el arranque la pide y no la inventa', () => {
     for (const block of [null, pendingBlock]) {
       const msg = hydrationMessage({
         ...base,
@@ -117,17 +148,20 @@ describe('Arranque de hito: estado, no reglas', () => {
         leaf: { id: 't03', title: 'Logout', block },
       })
       expect(msg).toContain('Hoja en curso: t03 — Logout')
-      expect(msg).toContain('no tiene bloque de diseño con Check:')
-      expect(msg).toContain('/pair:design')
+      expect(msg).toContain('no tiene su Verificación:')
+      expect(msg).toContain('/pair:plan')
+      expect(msg).toContain('proponé vos la línea Verificación:')
+      expect(msg).toContain('la confirma')
+      expect(msg).toContain('/pair:plan guardar')
       expect(msg).not.toContain('### t03')
     }
   })
 
-  test('el texto suelto bajo ## Diseño se avisa en una línea y no se carga', () => {
+  test('el texto suelto bajo ## Plan se avisa en una línea y no se carga', () => {
     const msg = hydrationMessage({
       ...base,
       config: hitoConfig,
-      looseDesignText: 'Notas viejas sobre autenticación\n\nmás texto',
+      loosePlanText: 'Notas viejas sobre autenticación\n\nmás texto',
     })
     expect(msg).toContain('texto fuera de un bloque ### tNN')
     expect(msg).toContain('Notas viejas sobre autenticación')
@@ -142,52 +176,55 @@ describe('Arranque de hito: estado, no reglas', () => {
 })
 
 describe('Cierre de hito y cambios menores', () => {
-  test('el cierre de hito no anuncia la Fase 3 como opcional', () => {
+  test('el cierre de hito manda al plan opcional y a la Verificación: obligatoria', () => {
     const msg = milestoneCloseMessage('Autenticación', 4)
-    expect(msg).not.toContain('opcional')
-    expect(msg).toContain('/pair:design')
+    expect(msg).toContain('/pair:plan')
+    expect(msg).toContain('Verificación:')
+    expect(msg).not.toContain('Fase 3 obligatoria')
+    expect(msg).not.toContain('/pair:design')
   })
 
-  test('la hoja en curso se anuncia con su bloque de diseño', () => {
+  test('la hoja en curso se anuncia con su bloque de plan', () => {
     const msg = leafAnnounceMessage('t02', 'Login', loginBlock)
     expect(msg).toContain('t02 — Login')
     expect(msg).toContain('### t02 — Login')
-    expect(msg).toContain('Check: el formulario guarda')
-    expect(msg).toContain('bloque de diseño de la hoja')
+    expect(msg).toContain('Verificación: código — el formulario guarda')
+    expect(msg).toContain('bloque de plan de la hoja')
     expect(msg).not.toContain('Nota de Diseño del Hito')
   })
 
   test('el anuncio acepta la delegación en lenguaje natural', () => {
     const msg = leafAnnounceMessage('t02', 'Login', loginBlock)
-    expect(msg).toContain('Check: el formulario guarda')
-    expect(msg).toContain('bloque de diseño de la hoja')
+    expect(msg).toContain('Verificación: código — el formulario guarda')
+    expect(msg).toContain('bloque de plan de la hoja')
     expect(msg).toContain('Si te delega la hoja en lenguaje natural')
-    expect(msg).toContain('/pair:review')
+    expect(msg).toContain('/pair:revisar')
     expect(msg).not.toContain('/pair:delegate')
   })
 
   test('la hoja ya completada se anuncia con su estado', () => {
     const msg = leafAnnounceMessage('t02', 'Login', loginBlock, true)
     expect(msg).toContain('t02 — Login (ya completada)')
-    expect(msg).toContain('Check: el formulario guarda')
+    expect(msg).toContain('Verificación: código — el formulario guarda')
   })
 
-  test('sin bloque, el anuncio de la hoja pide /pair:design', () => {
+  test('sin Verificación:, el anuncio de la hoja pide /pair:plan', () => {
     const msg = leafAnnounceMessage('t02', 'Login', null)
-    expect(msg).toContain('no tiene bloque de diseño con Check:')
-    expect(msg).toContain('/pair:design')
+    expect(msg).toContain('no tiene su Verificación:')
+    expect(msg).toContain('/pair:plan')
     expect(msg).not.toContain('### t02')
   })
 
-  test('la hoja agregada deja el Check: pendiente de /pair:design save', () => {
+  test('la hoja agregada deja la Verificación: pendiente de /pair:plan guardar', () => {
     const msg = leafAddedMessage('t05', 'Endpoint de salud', 'API', 'por_hito')
     expect(msg).toContain('t05 — Endpoint de salud')
-    expect(msg).toContain('pendiente')
-    expect(msg).toContain('/pair:design save')
+    expect(msg).toContain('## Plan')
+    expect(msg).toContain('Verificación: (falta)')
+    expect(msg).toContain('/pair:plan guardar')
     expect(msg).not.toContain('·')
   })
 
-  test('con por_tarea el check pendiente se guarda antes de trabajar la hoja', () => {
+  test('con por_tarea la verificación pendiente se guarda antes de trabajar la hoja', () => {
     const msg = leafAddedMessage('t05', 'Endpoint de salud', 'API', 'por_tarea')
     expect(msg).toContain('antes de trabajar la hoja')
   })

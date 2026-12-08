@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
-  designPhaseMessage,
   milestoneCloseMessage,
+  planPhaseMessage,
   reviewCrossMessage,
   wbsPhaseMessage,
 } from './protocol.ts'
@@ -28,34 +28,38 @@ describe('WBS incremental', () => {
   test('el cierre de hito manda a desglosar el siguiente antes de implementar', () => {
     const msg = milestoneCloseMessage('Autenticación', 4)
     expect(msg).toContain('/pair:wbs')
-    expect(msg).toContain('/pair:start')
+    expect(msg).toContain('/pair:arrancar')
   })
 
-  test('la Fase 2 enseña la hoja de una línea sin check y el Check: en el diseño', () => {
+  test('la Fase 2 enseña la hoja de una línea sin verificación y la Verificación: en el plan', () => {
     const msg = wbsPhaseMessage(false)
     expect(msg).toContain("- [ ] tNN — título'")
     expect(msg).not.toContain('título · check')
-    expect(msg).toContain("'## Diseño'")
-    expect(msg).toContain('/pair:design')
+    expect(msg).toContain("'## Plan'")
+    expect(msg).toContain('/pair:plan')
+    expect(msg).not.toContain('Check:')
+    expect(msg).not.toContain('/pair:design')
     expect(msg).not.toContain('que se carga entera')
   })
 })
 
-describe('Fase 3 obligatoria', () => {
-  test('la fase de diseño no se anuncia como opcional', () => {
-    const msg = designPhaseMessage({
+describe('Fase 3 opcional', () => {
+  test('el plan se anuncia como opcional y la verificación como obligatoria', () => {
+    const msg = planPhaseMessage({
       milestoneTitle: 'Autenticación',
       sesion: 'por_hito',
       missing: [{ id: 't02', title: 'Login' }],
       leaf: null,
       slice,
     })
-    expect(msg).toContain('obligatoria')
-    expect(msg).not.toContain('opcional')
+    expect(msg).toContain('opcional')
+    expect(msg).toContain('Verificación:')
+    expect(msg).not.toContain('## Diseño')
+    expect(msg).not.toContain('/pair:design')
   })
 
-  test('por_hito diseña el hito entero y nombra las hojas sin Check:', () => {
-    const msg = designPhaseMessage({
+  test('por_hito planifica el hito entero y nombra las hojas sin Verificación:', () => {
+    const msg = planPhaseMessage({
       milestoneTitle: 'Autenticación',
       sesion: 'por_hito',
       missing: [
@@ -74,7 +78,7 @@ describe('Fase 3 obligatoria', () => {
 
   test('las dos granularidades enseñan la plantilla del bloque', () => {
     for (const sesion of ['por_hito', 'por_tarea'] as const) {
-      const msg = designPhaseMessage({
+      const msg = planPhaseMessage({
         milestoneTitle: 'Autenticación',
         sesion,
         missing: [],
@@ -82,32 +86,35 @@ describe('Fase 3 obligatoria', () => {
         slice,
       })
       expect(msg).toContain('### tNN — título')
-      expect(msg).toContain('Check: <una línea')
-      expect(msg).toContain('/pair:design save')
-      expect(msg).toContain('/pair:wbs add')
+      expect(msg).toContain('Idea:')
+      expect(msg).toContain('Motivo:')
+      expect(msg).toContain('Decisiones:')
+      expect(msg).toContain('Verificación: <')
+      expect(msg).toContain('/pair:plan guardar')
+      expect(msg).toContain('/pair:wbs agregar')
     }
   })
 
   test('por_tarea apunta solo a la hoja en curso y a su bloque', () => {
-    const msg = designPhaseMessage({
+    const msg = planPhaseMessage({
       milestoneTitle: 'Autenticación',
       sesion: 'por_tarea',
       missing: [],
       leaf: {
         id: 't02',
         title: 'Login',
-        block: '### t02 — Login\n\nCheck: el formulario guarda',
+        block: '### t02 — Login\n\nVerificación: el formulario guarda',
       },
       slice,
     })
     expect(msg).toContain('sesion=por_tarea')
     expect(msg).toContain('Hoja en curso: t02 — Login')
-    expect(msg).toContain('Check: el formulario guarda')
+    expect(msg).toContain('Verificación: el formulario guarda')
     expect(msg).not.toContain('el hito entero')
   })
 
   test('por_tarea sin bloque avisa que todavía no existe', () => {
-    const msg = designPhaseMessage({
+    const msg = planPhaseMessage({
       milestoneTitle: 'Autenticación',
       sesion: 'por_tarea',
       missing: [],
@@ -115,15 +122,17 @@ describe('Fase 3 obligatoria', () => {
       slice,
     })
     expect(msg).toContain('Hoja en curso: t02 — Login')
-    expect(msg).toContain('todavía no tiene bloque de diseño')
+    expect(msg).toContain('todavía no tiene bloque de plan')
   })
 
-  test('el review es de quien no implementó y se lente sobre el bloque', () => {
+  test('la revisión es de quien no implementó y evalúa el desvío de la idea', () => {
     const msg = reviewCrossMessage('t01', 'Login')
     expect(msg).toContain('quien no implementó')
-    expect(msg).toContain('bloque de diseño de la hoja')
+    expect(msg).toContain('Verificación:')
     expect(msg).toContain('bajo demanda')
-    expect(msg).not.toContain('Nota de Diseño del Hito, si existe')
+    expect(msg).toContain('no le chequees la adherencia a la `Idea:`')
+    expect(msg).toContain('`Desvío:`')
+    expect(msg).not.toContain('/pair:review')
     expect(msg).not.toContain('/pair:delegate')
   })
 })
