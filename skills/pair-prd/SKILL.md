@@ -14,8 +14,8 @@ leas `.pair/prd/` a mano para reproducir lo que el comando ya hace.
 ## Qué se discute acá
 
 El **qué**: qué se construye, los requerimientos clave y el alcance de la
-primera versión. Nada de diseño técnico detallado —eso es la Fase 3—; si la
-conversación se va al cómo, anotalo y volvé al alcance.
+primera versión. Nada del plan detallado —eso es la Fase 3—; si la conversación
+se va al cómo, anotalo y volvé al alcance.
 
 ## Cómo conducir la conversación
 

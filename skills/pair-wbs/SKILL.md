@@ -16,13 +16,13 @@ para reproducir lo que hace.
 - **_Rolling wave:_** el próximo hito con sus tareas atómicas, no el proyecto
   entero. El horizonte grueso vive en el PRD. Un hito no tiene archivo hasta que
   se lo desglosa: no crees cascarones vacíos.
-- **La hoja es una línea:** `- [ ] tNN — título`, nada más. Sin check y sin
+- **La hoja es una línea:** `- [ ] tNN — título`, nada más. Sin viñetas ni
   detalle colgando debajo.
 - **El título dice qué hacer:** imperativo, concreto, un solo resultado
   (`Reject rotation if it collides`, no `Rotación`). Si el título necesita un
   "y", son dos hojas: no hay título que nombre dos resultados.
-- **El detalle largo no va en la hoja:** el cómo, los contratos y el `Check:`
-  viven en el bloque de diseño de la hoja (`## Diseño`, Fase 3). Lo único con
+- **El detalle largo no va en la hoja:** el cómo, los contratos y la
+  `Verificación:` viven en el bloque de la hoja (`## Plan`, Fase 3). Lo único con
   prosa en este archivo es el encabezado del hito: por qué este hito primero,
   qué NO entra y el contexto mínimo.
 
@@ -36,19 +36,20 @@ redactás vos y valida él.
 
 `/pair:wbs save` valida **solo estructura** —IDs únicos, títulos que digan qué
 hacer, ninguna hoja con detalle indentado de formato viejo— y commitea. Si algo
-de eso está roto, se niega; no insistas ni lo arregles por afuera. El `Check:` de
-cada hoja no se valida acá: es de la Fase 3.
+de eso está roto, se niega; no insistas ni lo arregles por afuera. La
+`Verificación:` de cada hoja no se valida acá: es de la Fase 3.
 
-La Fase 3 (`pair-design`) diseña el hito antes de implementarlo.
+La Fase 3 (`pair-plan`) hace el plan del hito antes de implementarlo. El plan es
+opcional; la `Verificación:` no.
 
 ## Agregar una hoja a un hito ya desglosado
 
 Agregar una hoja a mitad de hito no es una fase: es un cambio de alcance, y tiene
 un solo camino. Corré `/pair:wbs add <título>` —es el contrato fijo—: agrega la
-hoja al hito en curso y le crea su bloque `### tNN` en `## Diseño` con el `Check:`
-pendiente. El cambio **no queda cerrado** hasta que guardes ese `Check:` en un
-renglón con `/pair:design save`; hasta entonces la hoja existe pero no se puede
-trabajar ni cerrar.
+hoja al hito en curso y le crea su bloque `### tNN` en `## Plan` con la
+`Verificación:` pendiente. El cambio **no queda cerrado** hasta que guardes esa
+`Verificación:` con `/pair:plan guardar`; hasta entonces la hoja existe pero no
+se puede trabajar ni cerrar.
 
 Aplica cuando el humano dice "agregá una hoja", cuando una hoja en curso no
 entra en un renglón o cuando aparece un segundo resultado verificable: se agrega
