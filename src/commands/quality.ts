@@ -16,7 +16,7 @@ import {
 import {
   type WbsDoc,
   type WbsLeaf,
-  leafHasCheck,
+  leafHasVerificacion,
   pendingLeaves,
 } from '../wbs.ts'
 import { requireConfig } from './setup.ts'
@@ -44,7 +44,7 @@ function notesSuffix(notes: string[]): string {
 /**
  * Whether the milestone close has a commit/push cycle of its own to run.
  *
- * One /pair:done runs at most one cycle: closeGitNotes commits only for the
+ * One /pair:listo runs at most one cycle: closeGitNotes commits only for the
  * frequency it is given (and pushes for that frequency, or when it committed).
  * With frecuencia_commit=por_hito the leaf close does nothing and the cycle
  * belongs to the milestone close. With por_tarea the leaf close already ran it,
@@ -61,15 +61,16 @@ export function registerQualityCommands(
   pi: ExtensionAPI,
   state: PairSessionState,
 ): void {
-  pi.registerCommand('pair:review', {
-    description: 'Pair puerta de calidad: review cruzado de la hoja en curso',
+  pi.registerCommand('pair:revisar', {
+    description:
+      'Pair puerta de calidad: revisión cruzada de la hoja en curso, con el desvío de la idea',
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const cfg = requireConfig(ctx)
       if (!cfg) return
       const mf = findActiveMilestoneFile(ctx.cwd, state.milestone)
       if (!mf) {
         ctx.ui.notify(
-          'No hay hito activo: abrí la sesión de hito con /pair:start.',
+          'No hay hito activo: abrí la sesión de hito con /pair:arrancar.',
           'error',
         )
         return
@@ -77,7 +78,7 @@ export function registerQualityCommands(
       const leaf = resolveLeaf(mf, args, state)
       if (!leaf || leaf.id === null) {
         ctx.ui.notify(
-          'No pude resolver la hoja a revisar (pasale el ID: /pair:review t01).',
+          'No pude resolver la hoja a revisar (pasale el ID: /pair:revisar t01).',
           'error',
         )
         return
@@ -87,7 +88,7 @@ export function registerQualityCommands(
     },
   })
 
-  pi.registerCommand('pair:done', {
+  pi.registerCommand('pair:listo', {
     description:
       'Pair cierre de hoja: marca completada y commitea según config; en la última hoja cierra el hito',
     handler: async (args: string, ctx: ExtensionCommandContext) => {
@@ -96,7 +97,7 @@ export function registerQualityCommands(
       const mf = findActiveMilestoneFile(ctx.cwd, state.milestone)
       if (!mf) {
         ctx.ui.notify(
-          'No hay hito activo: abrí la sesión de hito con /pair:start.',
+          'No hay hito activo: abrí la sesión de hito con /pair:arrancar.',
           'error',
         )
         return
@@ -105,7 +106,7 @@ export function registerQualityCommands(
       const leaf = resolveLeaf(mf, args, state)
       if (!leaf || leaf.id === null) {
         ctx.ui.notify(
-          'No pude resolver la hoja a cerrar (pasale el ID: /pair:done t01).',
+          'No pude resolver la hoja a cerrar (pasale el ID: /pair:listo t01).',
           'error',
         )
         return
@@ -114,12 +115,12 @@ export function registerQualityCommands(
         ctx.ui.notify(`La hoja ${leaf.id} ya estaba completada.`, 'error')
         return
       }
-      // S2: the leaf closes with its design block and its Check:. The harness
-      // cannot judge the check semantically; having the block and the one-line
-      // Check: is the gate.
-      if (!leafHasCheck(mf.doc, leaf.id)) {
+      // S2: the leaf closes with its Verificación: in a `## Plan` block. The
+      // harness cannot judge the verificación semantically; having the one-line
+      // `Verificación:` is the gate. The plan itself is optional (S4, S7).
+      if (!leafHasVerificacion(mf.doc, leaf.id)) {
         ctx.ui.notify(
-          `La hoja ${leaf.id} no tiene su bloque de diseño con Check: en ## Diseño, así que no se cierra: pedí /pair:design y guardá el bloque con /pair:design save.`,
+          `La hoja ${leaf.id} no tiene su Verificación: en un bloque ### tNN de ## Plan, así que no se cierra: pedí /pair:plan; si te delega la hoja, proponé la línea, el humano la confirma y la guardás con /pair:plan guardar.`,
           'error',
         )
         return
@@ -173,7 +174,7 @@ export function registerQualityCommands(
       }
       const milestoneNote =
         cfg.config.sesion === 'por_tarea'
-          ? ' Cerrá esta sesión: la hoja siguiente va en una conversación nueva con /pair:start.'
+          ? ' Cerrá esta sesión: la hoja siguiente va en una conversación nueva con /pair:arrancar.'
           : ` Hojas pendientes del hito: ${pendingAfterClose}.`
       ctx.ui.notify(
         `${leaf.id} completada en la WBS.${milestoneNote}${notesSuffix(notes)}`,

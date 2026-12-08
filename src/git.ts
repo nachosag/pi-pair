@@ -176,7 +176,7 @@ export async function pairDocsPlan(
  * the protocol, and they are documents, not implementation. A project that
  * gitignores `.pair/` keeps that decision: nothing is forced with `add -f`.
  *
- * `paths` narrows the commit to one phase's documents (`/pair:prd save`), so
+ * `paths` narrows the commit to one phase's documents (`/pair:prd guardar`), so
  * saving the PRD never carries the WBS along with it.
  */
 export async function gitCommitPairDocs(

@@ -8,32 +8,32 @@ import type { MilestoneFile } from '../store.ts'
 
 import { commitDocsNow } from '../commit-notes.ts'
 import { PAIR_WBS_DIR } from '../config.ts'
-import { designPhaseMessage, designSavedMessage } from '../protocol.ts'
+import { planPhaseMessage, planSavedMessage } from '../protocol.ts'
 import {
   currentMilestoneFile,
   findActiveMilestoneFile,
   findMilestoneFile,
-  saveDesignNote,
+  savePlanNote,
 } from '../store.ts'
-import { renderDesignBlock } from '../wbs-design.ts'
+import { renderPlanBlock } from '../wbs-design.ts'
 import {
-  type WbsDesignBlock,
   type WbsLeaf,
-  designBlockOf,
-  leafHasCheck,
+  type WbsPlanBlock,
+  leafHasVerificacion,
   milestoneContext,
   pendingLeaves,
-  stripDesignSection,
+  planBlockOf,
+  stripPlanSection,
 } from '../wbs.ts'
-import { requireConfig } from './setup.ts'
+import { isFamilyVerb, renamedVerbMessage, requireConfig } from './setup.ts'
 
 /**
- * Leaf in curso: the one /pair:task picked in this session, else the first leaf
- * still pending (`por_tarea` designs one leaf at a time).
+ * Leaf in curso: the one /pair:tarea picked in this session, else the first
+ * leaf still pending (`por_tarea` plans one leaf at a time).
  *
  * An id-less leaf is never in curso: with no `currentLeafId` it used to match
  * `l.id === null` and hydration carried id `null`. Only leaves with an id are
- * designed, worked or closed.
+ * planned, worked or closed.
  */
 function leafInPlay(
   state: PairSessionState,
@@ -50,27 +50,26 @@ function leafInPlay(
 }
 
 /** The leaf's block as it is written in the note, or null when there is none. */
-function blockText(block: WbsDesignBlock | null): string | null {
-  return block === null ? null : renderDesignBlock(block)
+function blockText(block: WbsPlanBlock | null): string | null {
+  return block === null ? null : renderPlanBlock(block)
 }
 
 /**
- * Pair Fase 3: Diseño Técnico (obligatoria). /pair:design hydrates the current
- * milestone and its leaves without a `Check:`, or —with `sesion=por_tarea`—
- * just the leaf in curso and its block. /pair:design save <nota> is the
- * atomicity gate: it merges the note's `### tNN` blocks into `## Diseño` by
- * leaf id and refuses to write unless every leaf in scope has a one-line
- * `Check:`.
+ * Pair Fase 3: Plan (opcional). /pair:plan hydrates the current milestone and
+ * its leaves without a `Verificación:`, or —with `sesion=por_tarea`— just the
+ * leaf in curso and its block. /pair:plan guardar <nota> is the atomicity gate:
+ * it merges the note's `### tNN` blocks into `## Plan` by leaf id and refuses
+ * to write unless every leaf in scope has a one-line `Verificación:`.
  */
-export function registerDesignCommand(
+export function registerPlanCommand(
   pi: ExtensionAPI,
   state: PairSessionState,
 ): void {
-  pi.registerCommand('pair:design', {
+  pi.registerCommand('pair:plan', {
     description:
-      'Pair Fase 3: diseño técnico obligatorio, por hito o por hoja según sesion; `save <nota>` mergea los bloques ### tNN y valida el Check:',
+      'Pair Fase 3: plan de la hoja o del hito (opcional); `guardar <nota>` mergea los bloques ### tNN y valida la Verificación:',
     getArgumentCompletions: (prefix: string) => {
-      const hits = ['save'].filter((o) => o.startsWith(prefix))
+      const hits = ['guardar'].filter((o) => o.startsWith(prefix))
       return hits.length > 0
         ? hits.map((value) => ({ value, label: value }))
         : null
@@ -80,21 +79,30 @@ export function registerDesignCommand(
       if (!cfg) return
       const sesion = cfg.config.sesion
       const [verb] = args.trim().split(/\s+/u)
-      const isSave = verb === 'save'
+      const isSave = verb === 'guardar'
+      // A retired or sibling verb (`save`, `add`, `agregar`, `delegar`) is not a
+      // selector: "no encontré el hito save" would hide the real fix.
+      if (verb !== undefined && verb !== '' && !isSave && isFamilyVerb(verb)) {
+        ctx.ui.notify(
+          renamedVerbMessage('/pair:plan', verb, 'guardar'),
+          'error',
+        )
+        return
+      }
       // The note keeps its line breaks: one `### tNN` block per line range.
       const note = isSave
         ? args
             .trim()
-            .replace(/^save\b/u, '')
+            .replace(/^guardar\b/u, '')
             .trim()
         : ''
-      // save: the target milestone comes from the session state (committed by a
-      // prior /pair:design hydrate); hydrate: an explicit selector wins.
+      // guardar: the target milestone comes from the session state (committed by
+      // a prior /pair:plan hydrate); hydrate: an explicit selector wins.
       const selector = isSave ? '' : (verb ?? '')
       const resolved = selector ? findMilestoneFile(ctx.cwd, selector) : null
       if (selector && !resolved) {
         ctx.ui.notify(
-          `No encontré el hito "${selector}": pasame número o título (ej. /pair:design 2).`,
+          `No encontré el hito "${selector}": pasame número o título (ej. /pair:plan 2).`,
           'error',
         )
         return
@@ -105,24 +113,24 @@ export function registerDesignCommand(
         currentMilestoneFile(ctx.cwd)
       if (!mf) {
         ctx.ui.notify(
-          'No encontré el hito a diseñar: corré /pair:start (o pasame el hito: /pair:design 2) después de /pair:wbs.',
+          'No encontré el hito a planificar: corré /pair:arrancar (o pasame el hito: /pair:plan 2) después de /pair:wbs.',
           'error',
         )
         return
       }
-      // Bind the selection to the session so a following save targets it.
+      // Bind the selection to the session so a following guardar targets it.
       state.milestone = { number: mf.number, title: mf.title }
       const milestone = mf.doc.milestones[0]!
       const leaf = leafInPlay(state, mf)
       if (isSave) {
         if (note === '') {
           ctx.ui.notify(
-            'Formato: /pair:design save <nota>, con un bloque ### tNN — título por hoja, su Check: de un renglón y el detalle.',
+            'Formato: /pair:plan guardar <nota>, con un bloque ### tNN — título por hoja, su Verificación: de un renglón y su detalle indentado.',
             'error',
           )
           return
         }
-        const result = saveDesignNote(
+        const result = savePlanNote(
           ctx.cwd,
           mf.number ?? milestone.number ?? -1,
           note,
@@ -138,32 +146,32 @@ export function registerDesignCommand(
         const gitNote = await commitDocsNow(
           ctx,
           cfg.config,
-          `Nota de Diseño — hito ${mf.number ?? milestone.number}`,
+          `Plan — hito ${mf.number ?? milestone.number}`,
           [PAIR_WBS_DIR],
         )
-        pi.sendUserMessage(designSavedMessage(mf.title, mf.fileName, gitNote))
+        pi.sendUserMessage(planSavedMessage(mf.title, mf.fileName, gitNote))
         return
       }
       if (sesion === 'por_tarea' && !leaf) {
         ctx.ui.notify(
           milestone.leaves.some((l) => l.id === null)
-            ? 'La hoja en curso no tiene ID, así que no se diseña por hoja: corregila con /pair:wbs (los IDs se auto-asignan al agregar tareas) y volvé a /pair:design.'
-            : 'sesion=por_tarea diseña una hoja, y este hito no tiene ninguna: desglosalo con /pair:wbs (Fase 2).',
+            ? 'La hoja en curso no tiene ID, así que no se planifica por hoja: corregila con /pair:wbs (los IDs se auto-asignan al agregar tareas) y volvé a /pair:plan.'
+            : 'sesion=por_tarea planifica una hoja, y este hito no tiene ninguna: desglosalo con /pair:wbs (Fase 2).',
           'error',
         )
         return
       }
       state.currentLeafId = leaf?.id ?? null
-      pi.setSessionName('Pair — Diseño')
+      pi.setSessionName('Pair — Plan')
       const leaves = milestone.leaves.filter((l) => l.id !== null)
       pi.sendUserMessage(
-        designPhaseMessage({
+        planPhaseMessage({
           milestoneTitle: mf.title,
           sesion,
           missing:
             sesion === 'por_hito'
               ? leaves
-                  .filter((l) => !leafHasCheck(mf.doc, l.id!))
+                  .filter((l) => !leafHasVerificacion(mf.doc, l.id!))
                   .map((l) => ({ id: l.id, title: l.title }))
               : [],
           leaf:
@@ -171,12 +179,12 @@ export function registerDesignCommand(
               ? {
                   id: leaf.id!,
                   title: leaf.title,
-                  block: blockText(designBlockOf(mf.doc, leaf.id!)),
+                  block: blockText(planBlockOf(mf.doc, leaf.id!)),
                 }
               : null,
           slice:
             sesion === 'por_hito'
-              ? stripDesignSection(mf.text)
+              ? stripPlanSection(mf.text)
               : milestoneContext(mf.text),
         }),
       )

@@ -10,9 +10,7 @@ import {
   PAIR_PRD_DIR,
   PAIR_WBS_DIR,
   type PairConfig,
-  applyConfigArgs,
   loadConfig,
-  saveConfig,
 } from '../config.ts'
 import {
   leafAddedMessage,
@@ -26,8 +24,35 @@ import {
   prdExists,
   readMilestoneFiles,
 } from '../store.ts'
+import { registerConfigCommand } from './config-command.ts'
 
 /** Shared helpers for command modules. */
+
+/**
+ * Verbs the protocol family knows: a bare old or sibling verb is never a hito
+ * selector nor a window number, so it gets an answer instead of a false
+ * negative.
+ */
+const FAMILY_VERBS: ReadonlySet<string> = new Set([
+  'save',
+  'add',
+  'agregar',
+  'delegar',
+])
+
+/** `/pair:plan save` is a verb, not a milestone selector. */
+export function isFamilyVerb(word: string): boolean {
+  return FAMILY_VERBS.has(word)
+}
+
+/** Names the retired verb and the Spanish one the command takes instead. */
+export function renamedVerbMessage(
+  command: string,
+  old: string,
+  current: string,
+): string {
+  return `"${old}" no es un subcomando de ${command}: el verbo es "${current}".`
+}
 
 export function requireConfig(
   ctx: ExtensionCommandContext,
@@ -43,20 +68,10 @@ export function requireConfig(
   return { config: load.config }
 }
 
-function configSummary(config: PairConfig): string {
-  return [
-    `frecuencia_commit=${config.frecuencia_commit}`,
-    `modo_commit=${config.modo_commit}`,
-    `frecuencia_push=${config.frecuencia_push}`,
-    `modo_push=${config.modo_push}`,
-    `sesion=${config.sesion}`,
-  ].join('\n')
-}
-
 /**
  * The leaf-add target: the session's milestone when there is one, otherwise the
  * first milestone of the WBS that still has pending leaves (Fase 2 sessions run
- * before /pair:start, so there is often no session milestone yet).
+ * before /pair:arrancar, so there is often no session milestone yet).
  */
 function leafTarget(
   root: string,
@@ -71,7 +86,7 @@ function leafTarget(
   return { number: milestone.number, title: milestone.title }
 }
 
-/** `/pair:wbs add "Título"` may arrive with the quotes typed. */
+/** `/pair:wbs agregar "Título"` may arrive with the quotes typed. */
 function unquote(raw: string): string {
   return raw.replace(/^"(.*)"$/u, '$1').trim()
 }
@@ -80,63 +95,13 @@ export function registerSetupCommands(
   pi: ExtensionAPI,
   state: PairSessionState,
 ): void {
-  pi.registerCommand('pair:config', {
-    description: 'Pair: leer o setear configuración (clave=valor ...)',
-    getArgumentCompletions: (prefix: string) => {
-      const options = [
-        'frecuencia_commit=por_tarea',
-        'frecuencia_commit=por_hito',
-        'modo_commit=auto',
-        'modo_commit=manual',
-        'modo_commit=off',
-        'frecuencia_push=por_tarea',
-        'frecuencia_push=por_hito',
-        'modo_push=auto',
-        'modo_push=manual',
-        'modo_push=off',
-        'sesion=por_hito',
-        'sesion=por_tarea',
-      ]
-      const hits = options.filter((o) => o.startsWith(prefix))
-      return hits.length > 0
-        ? hits.map((value) => ({ value, label: value }))
-        : null
-    },
-    handler: async (args: string, ctx: ExtensionCommandContext) => {
-      const load = loadConfig(ctx.cwd)
-      if (!load.ok) {
-        ctx.ui.notify(
-          `.pair/config.json inválido:\n${load.errors.join('\n')}`,
-          'error',
-        )
-        return
-      }
-      const tokens = args.trim().split(/\s+/).filter(Boolean)
-      if (tokens.length === 0) {
-        ctx.ui.notify(
-          `Configuración Pair${load.explicit ? '' : ' (defaults, sin .pair/config.json)'}:\n${configSummary(load.config)}`,
-          'info',
-        )
-        return
-      }
-      const result = applyConfigArgs(load.config, tokens)
-      if (!result.ok) {
-        ctx.ui.notify(result.errors.join('\n'), 'error')
-        return
-      }
-      saveConfig(ctx.cwd, result.config)
-      ctx.ui.notify(
-        `.pair/config.json actualizado:\n${configSummary(result.config)}`,
-        'info',
-      )
-    },
-  })
+  registerConfigCommand(pi)
 
   pi.registerCommand('pair:prd', {
     description:
-      'Pair Fase 1: PRD; con `save` commitea los docs y cierra la fase',
+      'Pair Fase 1: PRD; con `guardar` commitea los docs y cierra la fase',
     getArgumentCompletions: (prefix: string) => {
-      const hits = ['save', 'delegar'].filter((o) => o.startsWith(prefix))
+      const hits = ['guardar', 'delegar'].filter((o) => o.startsWith(prefix))
       return hits.length > 0
         ? hits.map((value) => ({ value, label: value }))
         : null
@@ -144,6 +109,13 @@ export function registerSetupCommands(
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const tokens = args.trim().split(/\s+/).filter(Boolean)
       if (tokens[0] === 'save') {
+        ctx.ui.notify(
+          renamedVerbMessage('/pair:prd', tokens[0], 'guardar'),
+          'error',
+        )
+        return
+      }
+      if (tokens[0] === 'guardar') {
         const cfg = requireConfig(ctx)
         if (!cfg) return
         if (!prdExists(ctx.cwd)) {
@@ -167,22 +139,35 @@ export function registerSetupCommands(
 
   pi.registerCommand('pair:wbs', {
     description:
-      'Pair Fase 2: desglose y validación; con `add <título>` agrega una hoja al hito, con `save` commitea los docs',
+      'Pair Fase 2: desglose y validación; con `agregar <título>` agrega una hoja al hito, con `guardar` commitea los docs',
     getArgumentCompletions: (prefix: string) => {
-      const hits = ['add', 'save', '1', '3'].filter((o) => o.startsWith(prefix))
+      const hits = ['agregar', 'guardar', '1', '3'].filter((o) =>
+        o.startsWith(prefix),
+      )
       return hits.length > 0
         ? hits.map((value) => ({ value, label: value }))
         : null
     },
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const tokens = args.trim().split(/\s+/).filter(Boolean)
-      if (tokens[0] === 'add') {
+      if (tokens[0] === 'add' || tokens[0] === 'save') {
+        ctx.ui.notify(
+          renamedVerbMessage(
+            '/pair:wbs',
+            tokens[0],
+            tokens[0] === 'add' ? 'agregar' : 'guardar',
+          ),
+          'error',
+        )
+        return
+      }
+      if (tokens[0] === 'agregar') {
         const cfg = requireConfig(ctx)
         if (!cfg) return
         const title = unquote(tokens.slice(1).join(' '))
         if (title === '') {
           ctx.ui.notify(
-            'Formato: /pair:wbs add <título>. El título no lleva check: el comando le crea su bloque ### tNN en ## Diseño con el Check: pendiente.',
+            'Formato: /pair:wbs agregar <título>. El título no lleva verificación: el comando le crea su bloque ### tNN en ## Plan con la Verificación: (falta) pendiente.',
             'error',
           )
           return
@@ -205,7 +190,7 @@ export function registerSetupCommands(
         )
         return
       }
-      if (tokens[0] === 'save') {
+      if (tokens[0] === 'guardar') {
         const cfg = requireConfig(ctx)
         if (!cfg) return
         const { files, issues } = readMilestoneFiles(ctx.cwd)

@@ -14,10 +14,10 @@ import {
 } from '../store.ts'
 import {
   type WbsLeaf,
-  designBlockOf,
   findLeafById,
   milestoneContext,
   pendingLeaves,
+  planBlockOf,
 } from '../wbs.ts'
 import { requireConfig } from './setup.ts'
 
@@ -30,9 +30,9 @@ export function registerMilestoneCommands(
 }
 
 function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
-  pi.registerCommand('pair:start', {
+  pi.registerCommand('pair:arrancar', {
     description:
-      'Pair Fase 4: hidrata el hito (o la hoja) y el bloque de diseño de la hoja en curso (PRD excluido)',
+      'Pair Fase 4: arranca la sesión con el hito (o la hoja) y el bloque de plan de la hoja en curso (PRD excluido)',
     getArgumentCompletions: (prefix: string) => {
       const { files } = readMilestoneFiles(process.cwd())
       const items = files.map((f) => ({
@@ -87,24 +87,25 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
         ctx.ui.notify(
           selector
             ? `No encontré el hito "${selector}".`
-            : 'No hay ningún hito pendiente desglosado. La WBS es incremental: corré /pair:wbs en una sesión nueva (Fase 2) para desglosar el próximo, y después /pair:start.',
+            : 'No hay ningún hito pendiente desglosado. La WBS es incremental: corré /pair:wbs en una sesión nueva (Fase 2) para desglosar el próximo, y después /pair:arrancar.',
           'error',
         )
         return
       }
       const milestone = mf.doc.milestones[0]!
-      // Disposable sessions: every /pair:start resets protocol state.
+      // Disposable sessions: every /pair:arrancar resets protocol state.
       state.milestone = { number: mf.number, title: mf.title }
       state.currentLeafId = null
       const nextLeaf = pendingLeaves(milestone).find((l) => l.id !== null)
-      // The design is hydrated per leaf, in both granularities: only this
-      // leaf's block enters, never the whole `## Diseño` section (S6).
+      // The plan is hydrated per leaf, in both granularities: only this leaf's
+      // block enters — idea, motive, decisions and verificación, in that
+      // order — never the whole `## Plan` section (S6).
       const leaf =
         nextLeaf && nextLeaf.id
           ? {
               id: nextLeaf.id,
               title: nextLeaf.title,
-              block: designBlockOf(mf.doc, nextLeaf.id),
+              block: planBlockOf(mf.doc, nextLeaf.id),
             }
           : null
       pi.setSessionName(`Pair — Hito: ${mf.title}`)
@@ -115,8 +116,8 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
           context: milestoneContext(mf.text),
           leaves: milestone.leaves,
           leaf,
-          looseDesignText:
-            milestone.looseDesignText === '' ? null : milestone.looseDesignText,
+          loosePlanText:
+            milestone.loosePlanText === '' ? null : milestone.loosePlanText,
         }),
       )
     },
@@ -124,16 +125,16 @@ function registerStartCommand(pi: ExtensionAPI, state: PairSessionState): void {
 }
 
 function registerTaskCommand(pi: ExtensionAPI, state: PairSessionState): void {
-  pi.registerCommand('pair:task', {
+  pi.registerCommand('pair:tarea', {
     description:
-      'Pair Fase 4: hoja en curso con su bloque de diseño (el nodo hoja a implementar)',
+      'Pair Fase 4: hoja en curso con su bloque de plan (el nodo hoja a implementar)',
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const cfg = requireConfig(ctx)
       if (!cfg) return
       const mf = findActiveMilestoneFile(ctx.cwd, state.milestone)
       if (!mf) {
         ctx.ui.notify(
-          'No hay hito activo: abrí la sesión de hito con /pair:start.',
+          'No hay hito activo: abrí la sesión de hito con /pair:arrancar.',
           'error',
         )
         return
@@ -157,14 +158,14 @@ function registerTaskCommand(pi: ExtensionAPI, state: PairSessionState): void {
         ctx.ui.notify(
           leaf
             ? 'La hoja no tiene ID; corregila con /pair:wbs (se auto-asignan al agregar tareas).'
-            : 'No quedan hojas pendientes en este hito: si el hito no está cerrado, cerralo con /pair:done.',
+            : 'No quedan hojas pendientes en este hito: si el hito no está cerrado, cerralo con /pair:listo.',
           leaf ? 'error' : 'info',
         )
         return
       }
       state.currentLeafId = leaf.id
       // The next block is loaded on demand, when this leaf becomes current.
-      const block = designBlockOf(mf.doc, leaf.id)
+      const block = planBlockOf(mf.doc, leaf.id)
       pi.sendUserMessage(
         leafAnnounceMessage(leaf.id, leaf.title, block, leaf.done),
       )

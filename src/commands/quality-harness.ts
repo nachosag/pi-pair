@@ -1,5 +1,5 @@
 /**
- * Test harness for the /pair:done and /pair:review commands. It lives in its
+ * Test harness for the /pair:listo and /pair:revisar commands. It lives in its
  * own module so the close-path suites (quality.test.ts and
  * quality-close.test.ts) share one setup instead of duplicating it, and no test
  * file outgrows the oxlint per-file line limit.
@@ -40,11 +40,11 @@ export const WBS = [
   '',
   '- [ ] t01 — A',
   '',
-  '## Diseño',
+  '## Plan',
   '',
   '### t01 — A',
   '',
-  'Check: la suite pasa',
+  'Verificación: la suite pasa',
   '',
 ].join('\n')
 
@@ -54,15 +54,15 @@ export const TWO_LEAVES = [
   '- [ ] t01 — A',
   '- [ ] t02 — B',
   '',
-  '## Diseño',
+  '## Plan',
   '',
   '### t01 — A',
   '',
-  'Check: la suite pasa',
+  'Verificación: la suite pasa',
   '',
   '### t02 — B',
   '',
-  'Check: B anda',
+  'Verificación: B anda',
   '',
 ].join('\n')
 
@@ -107,7 +107,7 @@ export function harness(wbs: string, config: object = {}): Harness {
     },
   } as unknown as ExtensionCommandContext
   const state = createSessionState()
-  // /pair:done resolves the milestone from the session, as /pair:start leaves it.
+  // /pair:listo resolves the milestone from the session, as /pair:arrancar leaves it.
   state.milestone = { number: 1, title: 'Base' }
   registerQualityCommands(pi, state)
   return {

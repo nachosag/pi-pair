@@ -11,9 +11,9 @@ import {
 } from './git.ts'
 
 /**
- * Git notes for the close command (/pair:done, which also closes the milestone
+ * Git notes for the close command (/pair:listo, which also closes the milestone
  * when the leaf was the last pending one) and for the explicit phase saves
- * (/pair:prd save, /pair:wbs save, /pair:design save).
+ * (/pair:prd guardar, /pair:wbs guardar, /pair:plan guardar).
  *
  * A close can produce two commits: the work, and the protocol docs (`.pair/`:
  * PRD, WBS, config), which are documents rather than implementation — a code
@@ -137,7 +137,7 @@ async function pushPerMode(
     if (!ok) return 'Push salteado (modo manual).'
   }
   const result = await gitPush(ctx.cwd, target.target)
-  // Notes are printed and, on /pair:design save, handed to the model: never the
+  // Notes are printed and, on /pair:plan guardar, handed to the model: never the
   // raw output, which repeats the remote URL.
   const where = result.remote === undefined ? '' : ` a ${result.remote}`
   if (result.ok) return `Push${where}: ${target.target.branch} publicada.`
