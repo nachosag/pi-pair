@@ -7,12 +7,8 @@ import {
   wbsIndexPath,
   wbsMilestoneFiles,
 } from './config.ts'
-import {
-  type DesignScope,
-  type Fail,
-  designNoteUpdate,
-} from './store-design.ts'
-import { designSectionIn } from './wbs-design.ts'
+import { type Fail, type PlanScope, planNoteUpdate } from './store-design.ts'
+import { dropLegacySections, planRange } from './store-plan.ts'
 import { type WbsIssue, validateWbs } from './wbs-validate.ts'
 import {
   type WbsDoc,
@@ -163,9 +159,9 @@ export function markLeafDoneInMilestone(
 }
 
 /**
- * Append a one-line leaf to a milestone file and refresh the index. Its design
- * block opens with an empty `Check:`, so the change stays open until
- * `/pair:design save` writes a real one.
+ * Append a one-line leaf to a milestone file and refresh the index. Its plan
+ * block opens with the pending `Verificación: (falta)` placeholder, so the
+ * change stays open until `/pair:plan guardar` writes a real one.
  */
 export function addLeafToMilestone(
   root: string,
@@ -187,23 +183,20 @@ export function addLeafToMilestone(
   return { ok: true, id: result.id }
 }
 
-/** `## Diseño` bounds inside the file, read by the one section scan. */
-function designRange(lines: string[]): [number, number] {
-  const section = designSectionIn(lines)
-  return section === null ? [-1, -1] : [section.headingLine, section.endLine]
-}
-
 /**
- * Save a design note (`### tNN` blocks) into the milestone's `## Diseño`,
- * merged by leaf id. The note rules and the atomicity gate live in
- * store-design.ts: they run before this writes, so a rejected save leaves the
- * file byte-identical.
+ * Save a plan note (`### tNN` blocks) into the milestone's `## Plan`, merged by
+ * leaf id. The note rules and the atomicity gate live in store-design.ts: they
+ * run before this writes, so a rejected save leaves the file byte-identical.
+ *
+ * Writing is always the new format: the section is written as `## Plan` and a
+ * legacy `## Diseño` heading is renamed in place, its `Check:` lines coming out
+ * as `Verificación:` (S12). Reading keeps accepting both.
  */
-export function saveDesignNote(
+export function savePlanNote(
   root: string,
   milestoneNumber: number,
   note: string,
-  scope: DesignScope,
+  scope: PlanScope,
 ): { ok: true } | Fail {
   const mf = readMilestoneFiles(root).files.find(
     (f) => f.number === milestoneNumber,
@@ -211,8 +204,8 @@ export function saveDesignNote(
   if (!mf)
     return { ok: false, error: `No encontré el Hito ${milestoneNumber}.` }
   const lines = mf.text.split('\n')
-  const [at, end] = designRange(lines)
-  const update = designNoteUpdate({
+  const [at, end] = planRange(lines)
+  const update = planNoteUpdate({
     note,
     section: at === -1 ? [] : lines.slice(at + 1, end),
     leaves: mf.doc.milestones[0]!.leaves.flatMap((l) => (l.id ? [l.id] : [])),
@@ -220,20 +213,20 @@ export function saveDesignNote(
     milestoneNumber,
   })
   if (!update.ok) return update
-  const body = ['## Diseño', '', ...update.body, '']
+  const body = ['## Plan', '', ...update.body, '']
   if (at !== -1) lines.splice(at, end - at, ...body)
   const text =
     at === -1
       ? `${mf.text.trimEnd()}\n\n${body.join('\n').trimEnd()}\n`
-      : lines.join('\n')
+      : dropLegacySections(lines).join('\n')
   writeBack(root, mf, text)
   return { ok: true }
 }
 
-/** The milestone's `## Diseño` section as written, if there is one. */
-export function readDesignNote(mf: MilestoneFile): string | null {
+/** The milestone's plan section as written, if there is one. */
+export function readPlanNote(mf: MilestoneFile): string | null {
   const lines = mf.text.split('\n')
-  const [at, end] = designRange(lines)
+  const [at, end] = planRange(lines)
   const text =
     at === -1
       ? ''
@@ -280,4 +273,5 @@ export function prdExists(root: string): boolean {
 }
 
 // Re-exports so commands keep a single storage import.
+export { dropLegacySections, planRange } from './store-plan.ts'
 export { findLeafById, milestoneIsDone, pendingLeaves, validateWbs }

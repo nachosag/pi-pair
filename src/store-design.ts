@@ -1,123 +1,145 @@
 /**
- * The milestone design note (`## Diseño`: one `### tNN` block per leaf) as a
- * pure text transform: merging a note by leaf id plus the atomicity gate that
- * decides whether a save can happen at all.
+ * La nota de plan del hito (`## Plan`: un bloque `### tNN` por hoja) como
+ * transformación de texto puro: mergear una nota por id de hoja más la puerta
+ * de atomicidad que decide si un guardado puede ocurrir.
  *
- * It imports types only from its siblings, so the storage envelope (store.ts)
- * can depend on the note rules without an import cycle — the same shape as
- * wbs.ts / wbs-design.ts.
+ * Importa tipos solo de sus hermanos, así el envelope de storage (store.ts)
+ * puede depender de las reglas de la nota sin un ciclo de imports — la misma
+ * forma que wbs.ts / wbs-design.ts.
  */
 
 import type { Sesion } from './config.ts'
 
 import {
-  MISSING_CHECK,
-  parseDesignSection,
-  renderDesignBlock,
+  MISSING_VERIFICACION,
+  blockHasVerificacion,
+  isPlanLabel,
+  parsePlanSection,
+  renderPlanBlock,
 } from './wbs-design.ts'
 
 export type Fail = { ok: false; error: string }
 
-/** `sesion` decides how many leaves one save must leave designed. */
-export interface DesignScope {
+/** `sesion` decide cuántas hojas tiene que dejar planificadas un guardado. */
+export interface PlanScope {
   sesion: Sesion
-  /** Leaf in curso: the only one validated with `por_tarea`. */
+  /** Hoja en curso: la única que se valida con `por_tarea`. */
   leafId: string | null
 }
 
-const CHECK_LINE = /^\s*Check:\s*(.*)$/u
+const VERIFICACION_LINE = /^\s*Verificación:\s*(.*)$/u
+/** El label viejo: se sigue leyendo en las notas y se escribe como verificación. */
+const LEGACY_CHECK_LINE = /^\s*Check:\s*(.*)$/u
+const INDENTED = /^\s+\S/u
 const fail = (error: string): Fail => ({ ok: false, error })
 
 /**
- * Merge the note's blocks into the section by leaf id: `por_tarea` saves one
- * leaf at a time, so the blocks of the other leaves must survive the save (a
- * whole-section replace used to wipe them). The file's loose text is kept.
+ * Mergea los bloques de la nota en la sección por id de hoja: `por_tarea`
+ * guarda una hoja por vez, así que los bloques de las otras hojas tienen que
+ * sobrevivir al guardado (reemplazar la sección entera los borraba). El texto
+ * suelto del archivo se conserva. Todo sale renderizado en el formato nuevo:
+ * una sección vieja se reescribe con
+ * `Idea:`/`Motivo:`/`Decisiones:`/`Verificación:`.
  */
-function mergeDesign(note: string, section: string[]): string[] {
-  const prev = parseDesignSection(section, 0)
-  const incoming = parseDesignSection(note.split('\n'), 0).blocks
+function mergePlan(note: string, section: string[]): string[] {
+  const prev = parsePlanSection(section, 0)
+  const incoming = parsePlanSection(note.split('\n'), 0).blocks
   const byId = new Map(incoming.map((b) => [b.id, b] as const))
   const blocks = prev.blocks.map((b) => byId.get(b.id) ?? b)
   const added = incoming.filter((b) => !prev.blocks.some((o) => o.id === b.id))
-  const all = blocks.concat(added).map((b) => renderDesignBlock(b))
-  return [prev.looseDesignText, ...all]
+  const all = blocks.concat(added).map((b) => renderPlanBlock(b))
+  return [prev.loosePlanText, ...all]
     .filter((part) => part !== '')
     .join('\n\n')
     .split('\n')
 }
 
 /**
- * Each designed leaf needs a non-empty `Check:` on one physical line. The three
- * ways a block fails that are distinct failures and say which one it is: a
- * block with no `Check:` line, an empty one, and a check that continues on the
- * indented line below.
+ * Cada hoja planificada necesita su `Verificación:` no vacía en un solo
+ * renglón. Los pasos o los tests significativos van indentados debajo y no
+ * cuentan: los tres modos de fallar son distintos y cada mensaje dice cuál es
+ * —un bloque sin la línea, una vacía, y una que sigue en el renglón de abajo—.
  */
 function noteGate(note: string): string | null {
   const lines = note.split('\n')
-  const blocks = parseDesignSection(lines, 0).blocks
+  const blocks = parsePlanSection(lines, 0).blocks
   for (const [i, b] of blocks.entries()) {
     const body = lines.slice(b.lineIndex + 1, blocks[i + 1]?.lineIndex)
-    const at = body.findIndex((line) => CHECK_LINE.test(line))
+    const at = body.findIndex(
+      (line) => VERIFICACION_LINE.test(line) || LEGACY_CHECK_LINE.test(line),
+    )
     if (at === -1)
-      return `El bloque ### ${b.id} no tiene su Check: agregá un renglón "Check: <la regla que responde hecho / no hecho>" antes de aprobar el diseño.`
-    const check = (body[at] ?? '').replace(CHECK_LINE, '$1').trim()
-    if (check === '' || check === MISSING_CHECK)
-      return `El Check: de la hoja ${b.id} está vacío: escribí en un renglón la regla que responde hecho / no hecho (hoja nueva: /pair:wbs add <título>).`
-    const next = body[at + 1] ?? ''
-    // A continuation line right under `Check:` is a check that needs two lines.
-    if (next.trim() !== '' && /^\s/u.test(next))
-      return `El Check: de la hoja ${b.id} no entra en un renglón: un solo renglón sin continuación, o la hoja se parte antes de aprobar el diseño (hoja nueva: /pair:wbs add <título>).`
+      return `El bloque ### ${b.id} no tiene su Verificación: agregá un renglón "Verificación: <el tipo y cómo se verifica>" antes de aprobar el plan.`
+    const value = ((body[at] ?? '').match(VERIFICACION_LINE) ??
+      (body[at] ?? '').match(LEGACY_CHECK_LINE) ??
+      [])[1]
+    const text = (value ?? '').trim()
+    if (text === '' || text === MISSING_VERIFICACION)
+      return `La Verificación: de la hoja ${b.id} está vacía: escribí en un renglón el tipo y cómo se verifica antes de aprobar el plan (hoja nueva: /pair:wbs agregar <título>).`
+    // Cualquier renglón suelto debajo —aunque haya una línea en blanco en el
+    // medio— es una verificación que necesita dos líneas: el detalle no se pega,
+    // se indenta debajo. Los blancos y lo indentado son detalle y pasan.
+    const suelto = body
+      .slice(at + 1)
+      .find(
+        (line) =>
+          line.trim() !== '' && !INDENTED.test(line) && !isPlanLabel(line),
+      )
+    if (suelto !== undefined)
+      return `La Verificación: de la hoja ${b.id} no entra en un renglón: un solo renglón, e indentá debajo los tests o pasos antes de aprobar el plan (hoja nueva: /pair:wbs agregar <título>).`
   }
   return null
 }
 
 /**
- * Validate a design note and merge it into the `## Diseño` section body: the
- * whole gate of `/pair:design save`. Nothing is written here, so a rejected
- * note leaves the milestone file byte-identical — the caller only writes the
- * returned body when this returns `ok`.
+ * Valida una nota de plan y la mergea en el cuerpo de la sección `## Plan`: la
+ * puerta entera de `/pair:plan guardar`. Acá no se escribe nada, así que una
+ * nota rechazada deja el archivo del hito byte a byte igual — el caller solo
+ * escribe el cuerpo devuelto cuando esto responde `ok`.
  */
-export function designNoteUpdate(opts: {
+export function planNoteUpdate(opts: {
   note: string
-  /** The current `## Diseño` body, without its heading. */
+  /** El cuerpo actual de la sección de plan, sin su heading. */
   section: string[]
-  /** Leaf ids of the milestone, in file order. */
+  /** Ids de las hojas del hito, en orden de archivo. */
   leaves: string[]
-  scope: DesignScope
+  scope: PlanScope
   milestoneNumber: number
 }): { ok: true; body: string[] } | Fail {
   const noteLines = opts.note.split('\n')
-  const parsed = parseDesignSection(noteLines, 0)
+  const parsed = parsePlanSection(noteLines, 0)
   const heading = noteLines.some((l) => /^##\s/u.test(l.trim()))
   if (heading)
     return fail(
-      'La nota no puede contener headings de nivel 2 (##): romperían la sección ## Diseño del hito. Cada bloque empieza con ### tNN — título.',
+      'La nota no puede contener headings de nivel 2 (##): romperían la sección ## Plan del hito. Cada bloque empieza con ### tNN — título.',
     )
-  if (parsed.looseDesignText !== '')
+  if (parsed.loosePlanText !== '')
     return fail(
-      'La nota lleva texto fuera de los bloques ### tNN: ## Diseño lleva solo bloques, uno por hoja; el texto suelto no se guarda.',
+      'La nota lleva texto fuera de los bloques ### tNN: ## Plan lleva solo bloques, uno por hoja; el texto suelto no se guarda.',
     )
   const orphan = parsed.blocks.find((b) => !opts.leaves.includes(b.id))?.id
   if (orphan)
     return fail(
-      `El bloque ${orphan} no es una hoja del Hito ${opts.milestoneNumber}: el id tiene que ser el de una hoja de la WBS (tNN).`,
+      `El bloque ${orphan} no es una hoja del Hito ${opts.milestoneNumber}: el plan solo lleva bloques de hojas de la WBS (tNN).`,
     )
   const gate = noteGate(opts.note)
   if (gate) return fail(gate)
-  // por_tarea approves the leaf in curso only: without one there is nothing to
-  // approve, and `null` is not a leaf id.
+  // por_tarea aprueba solo la hoja en curso: sin una no hay nada que aprobar, y
+  // `null` no es un id de hoja.
   const inPlay = opts.scope.leafId
   if (opts.scope.sesion === 'por_tarea' && inPlay === null)
     return fail(
-      'No hay hoja en curso que diseñar: sesion=por_tarea diseña una hoja por vez. Elegí la hoja con /pair:task tNN y volvé a guardar.',
+      'No hay hoja en curso con un plan que guardar: sesion=por_tarea planifica una hoja por vez. Elegí la hoja con /pair:tarea tNN y volvé a guardar.',
     )
-  const merged = mergeDesign(opts.note, opts.section)
-  const blocks = parseDesignSection(merged, 0).blocks
+  const merged = mergePlan(opts.note, opts.section)
+  const blocks = parsePlanSection(merged, 0).blocks
   const wanted = opts.scope.sesion === 'por_hito' ? opts.leaves : [inPlay]
-  const left = wanted.find((id) => !blocks.some((b) => b.id === id && b.check))
+  const left = wanted.find(
+    (id) => !blocks.some((b) => b.id === id && blockHasVerificacion(b)),
+  )
   if (left !== undefined)
     return fail(
-      `La hoja ${left} no tiene su bloque con un Check: de un renglón en ## Diseño: diseñala, o partila antes de aprobar el diseño (hoja nueva: /pair:wbs add <título>).`,
+      `La hoja ${left} no tiene su bloque con una Verificación: de un renglón en ## Plan: planificala, o partila antes de aprobar el plan (hoja nueva: /pair:wbs agregar <título>).`,
     )
   return { ok: true, body: merged }
 }
