@@ -35,7 +35,7 @@ se va al cómo, anotalo y volvé al alcance.
 
 ## Cierre
 
-Con el PRD aprobado, `/pair:prd save` lo commitea en el momento y cierra la
+Con el PRD aprobado, `/pair:prd guardar` lo commitea en el momento y cierra la
 fase. Queda como fuente de verdad **bajo demanda**: las fases siguientes no lo
 cargan por defecto.
 

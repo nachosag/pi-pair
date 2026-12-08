@@ -52,7 +52,7 @@ se decidieron. Nunca se anota el menú de opciones, y las ideas descartadas no s
 guardan.
 
 Si una subidea pide un segundo resultado verificable, no es una decisión: se
-agrega una hoja con `/pair:wbs add <título>`.
+agrega una hoja con `/pair:wbs agregar <título>`.
 
 ## Qué se guarda
 
@@ -109,7 +109,7 @@ validás con `/pair:plan guardar`, que vuelve a pasar la puerta. El plan no se
 toca por afuera del comando: sin `guardar` el cambio no existe para la Fase 4.
 
 Si el cambio no entra en una hoja —pide un segundo resultado verificable— el
-camino es agregar la hoja con `/pair:wbs add <título>` y planearla; la hoja en
+camino es agregar la hoja con `/pair:wbs agregar <título>` y planearla; la hoja en
 curso no se agranda.
 
 Reabrir el plan de una hoja ya implementada es válido si lo pide el humano. Los

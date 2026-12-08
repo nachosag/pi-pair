@@ -19,7 +19,7 @@ no leas `.pair/` a mano para reproducir lo que hace.
 
 El plan se carga siempre **por hoja**: nunca la sección `## Plan` completa. El
 PRD no entra por defecto; consultalo solo ante dudas de alcance o negocio. Para
-pasar a otra hoja del hito, `/pair:task tNN` (solo con `por_hito`).
+pasar a otra hoja del hito, `/pair:tarea tNN` (solo con `por_hito`).
 
 ## El arranque contesta qué se hace hoy
 
@@ -84,7 +84,7 @@ y el porqué. Si dice "la hago yo", vuelve al asiento del implementador y vos al
 de sparring.
 
 Si a mitad de hoja aparece un segundo resultado verificable, no agrandás la hoja:
-se agrega con `/pair:wbs add <título>` y esta se cierra con lo que ya tenía.
+se agrega con `/pair:wbs agregar <título>` y esta se cierra con lo que ya tenía.
 
 ## Revisión y cierre
 

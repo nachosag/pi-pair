@@ -41,7 +41,7 @@ archivo del hito) van en su **propio commit**, nunca mezclados con el
 código: cada cierre produce hasta dos, `pair: …` para el trabajo y
 `docs(pair): PRD | WBS — …` para los documentos. Además de los cierres según
 `frecuencia_commit`, cada fase se puede guardar en el momento con `/pair:prd
-save`, `/pair:wbs save` y `/pair:plan guardar`: guardar es una acción
+guardar`, `/pair:wbs guardar` y `/pair:plan guardar`: guardar es una acción
 explícita, así que no espera a la frecuencia, pero sí respeta `modo_commit`. Si
 el proyecto tiene `.pair/` en su `.gitignore`, el commit de docs no se hace y
 nada se fuerza: la decisión del proyecto manda. Un commit de trabajo fallido
@@ -50,7 +50,7 @@ El remoto sigue la precedencia de git (`branch.<rama>.pushRemote`,
 `remote.pushDefault`, `branch.<rama>.remote`, y el único remoto si hay uno
 solo); con varios remotos y sin `origin` se niega en vez de adivinar, y una rama
 que trackea un ref local (`.`) también: no se publica donde la rama nunca
-apuntó. Un cierre de fase (`/pair:prd save`, `/pair:wbs save`,
+apuntó. Un cierre de fase (`/pair:prd guardar`, `/pair:wbs guardar`,
 `/pair:plan guardar`) que commitea también pushea según `modo_push`.
 
 Lo que ya está escrito no se rompe: un `.pair/` viejo se sigue leyendo —la
@@ -87,7 +87,7 @@ de la Fase 4.
 - **Validación cruzada:**
   - _Por defecto:_ El humano completa el PRD y la IA lo valida (buscando ambigüedades, vacíos o contradicciones).
   - _Delegado:_ La IA redacta el PRD y el humano lo valida y ajusta.
-- **Salida:** Documento **PRD** aprobado. Queda en el repositorio como fuente de verdad **bajo demanda**. Con `/pair:prd save` se commitea ahí mismo, al cerrar la fase: no hace falta esperar al primer cierre de hoja.
+- **Salida:** Documento **PRD** aprobado. Queda en el repositorio como fuente de verdad **bajo demanda**. Con `/pair:prd guardar` se commitea ahí mismo, al cerrar la fase: no hace falta esperar al primer cierre de hoja.
 
 ---
 
@@ -96,12 +96,12 @@ de la Fase 4.
 - **Sesión:** Nueva conversación a partir del PRD aprobado.
 - **Dinámica:** Se descompone el proyecto en una estructura de trabajo (Work Breakdown Structure). Al igual que en la Fase 1, no existen plantillas rígidas: el formato surge de la conversación o de una _skill_ del usuario.
 - **Validación cruzada:** Por defecto escribe el humano y valida la IA, con opción de delegar la redacción a la IA para validación humana.
-- **Cierre de fase:** `/pair:wbs save` valida y commitea la WBS. Valida **solo estructura**: IDs únicos, títulos que digan qué hay que hacer y ninguna hoja con detalle indentado de formato viejo. Se niega si algo de eso está roto: una WBS inválida no se guarda. La verificación de cada hoja no se valida acá: vive en el plan de esa hoja (Fase 3).
+- **Cierre de fase:** `/pair:wbs guardar` valida y commitea la WBS. Valida **solo estructura**: IDs únicos, títulos que digan qué hay que hacer y ninguna hoja con detalle indentado de formato viejo. Se niega si algo de eso está roto: una WBS inválida no se guarda. La verificación de cada hoja no se valida acá: vive en el plan de esa hoja (Fase 3).
 - **Desglose incremental (_rolling wave_):** La WBS no se genera de una. En cada pasada se desglosa el **próximo hito** con sus tareas atómicas; el horizonte grueso del proyecto vive en el PRD, no en la WBS. `/pair:wbs` desglosa un hito y `/pair:wbs 3` pide una ventana de tres. Un hito no tiene archivo en `.pair/wbs/` hasta que se lo desglosa: nada de cascarones vacíos que envejecen y mienten sobre el plan.
 - **Tres preguntas, tres lugares, ninguno repetido:**
   1. **¿Qué hay que hacer?** → el título de la hoja. Imperativo, concreto, un
      solo resultado (`Reject rotation if it collides`, no `Rotación`). Si el
-     título necesita un "y", son dos hojas. `/pair:wbs save` rechaza un título
+     título necesita un "y", son dos hojas. `/pair:wbs guardar` rechaza un título
      que no diga qué hacer.
   2. **¿Cómo sabemos que está hecho?** → una línea `Verificación:` dentro del
      bloque `### tNN` de la hoja (Fase 3): dice el tipo y cómo se verifica, y
@@ -189,7 +189,7 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
   - Ejemplo: el estado de una pantalla se puede guardar en un objeto grande y plano, aunque no sea lo mejor, o en una estructura normalizada. Con **calidad** se llega a la estructura sabiendo por qué el objeto no alcanza; con **aprender** se llega al objeto y el refactor después enseña lo que la investigación habría contado antes.
   - **Granularidad según `sesion`:** con `sesion=por_hito` el enfoque se elige una vez por hito y va en la prosa del encabezado —el único lugar con prosa y lo único que el arranque carga entero en ese modo—. Con `sesion=por_tarea` se elige por hoja y va en el bloque `### tNN` de esa hoja. `/pair:plan guardar` no lo valida: es prosa, como el resto del bloque.
 - **Brainstorming: ideas centrales, cada una con su pro y su contra.** La IA propone ideas para encarar el problema y cada una va con su **pro** y su **contra**: «esta facilita girar la pieza», «esta no la entiendo», «esta es sencilla de implementar pero implica hardcodear». No hay idea marcada como recomendada: **el pro y el contra de cada una son su recomendación**. Elige el humano. Si la IA ve que el motivo para elegir o descartar una idea está equivocado, lo discute **una vez** —con argumento, sin insistir— y después decide el humano. Si el humano no conoce el dominio, la IA le enseña el terreno antes de ofrecer ideas: qué opciones hay, qué gana y qué pierde cada una, qué pregunta diría cuál sirve.
-- **Subideas = decisiones.** Elegida la idea, las preguntas que aparecen dentro de ella se resuelven en la misma conversación y se anotan como **decisiones**, una línea cada una, `decisión + motivo`, y solo cuando se decidieron. Lo que se descarta por el camino no se guarda. Una subidea que pide un segundo resultado verificable **es otra hoja** (`/pair:wbs add <título>`), no una decisión.
+- **Subideas = decisiones.** Elegida la idea, las preguntas que aparecen dentro de ella se resuelven en la misma conversación y se anotan como **decisiones**, una línea cada una, `decisión + motivo`, y solo cuando se decidieron. Lo que se descarta por el camino no se guarda. Una subidea que pide un segundo resultado verificable **es otra hoja** (`/pair:wbs agregar <título>`), no una decisión.
 - **Qué se guarda por hoja (bajo `## Plan`):** `Idea:`, la elegida escrita como punto de partida que puede cambiar; `Motivo:`, el juicio del humano sobre por qué esa; `Decisiones:`, la lista opcional de subideas ya decididas; y `Verificación:`. Las ideas descartadas **no** se guardan. Contratos, formas de los datos y fronteras de archivos ya no son secciones obligatorias: si importan para la hoja, son decisiones como cualquier otra. Si una decisión es de stack —qué librería y por qué esa—, vale igual, y ninguna librería es magia: cuando el humano pregunta cómo hace X, la referencia es el código real —el _sparring_ abre el paquete en `node_modules` o el archivo del repo y lo lee con el humano—, no la documentación sola.
 
   ```markdown
@@ -216,7 +216,7 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
 - **Confirmación, en los dos caminos:** la verificación no se guarda nunca sin el OK explícito del humano.
   - **Implementa el humano:** la IA pregunta cómo se verifica, el humano elige el tipo —los tests no se imponen por defecto: hay gente que no los hace, y gente que no los hace sobre el frontend; la IA puede sugerir el que le parece que encaja—, y la IA escribe la línea y los pasos y se los lee de vuelta para que confirme.
   - **Implementa la IA** («encargate vos» después de `/pair:arrancar`): la IA **propone** la línea `Verificación:` con lo que va a correr, el humano la confirma o la corrige, y recién entonces se guarda y se implementa. Sin plan alcanza con esto: no hay `Idea:` ni `Motivo:`.
-- **Puerta de atomicidad (`/pair:plan guardar`):** valida que cada hoja que se está planificando tenga su bloque con una línea `Verificación:`. Si la verificación pide un segundo resultado verificable, la hoja se **parte ahí mismo**, antes de guardar: se agrega con `/pair:wbs add <título>` y se planifica. Con `por_hito`, todas las hojas en una pasada; con `por_tarea`, la hoja en curso. En ejecución la regla se sostiene igual: si al trabajar una hoja aparece un segundo resultado verificable, no se agranda la hoja en caliente — se agrega la hoja nueva y el trabajo en curso se cierra con lo que ya estaba definido.
+- **Puerta de atomicidad (`/pair:plan guardar`):** valida que cada hoja que se está planificando tenga su bloque con una línea `Verificación:`. Si la verificación pide un segundo resultado verificable, la hoja se **parte ahí mismo**, antes de guardar: se agrega con `/pair:wbs agregar <título>` y se planifica. Con `por_hito`, todas las hojas en una pasada; con `por_tarea`, la hoja en curso. En ejecución la regla se sostiene igual: si al trabajar una hoja aparece un segundo resultado verificable, no se agranda la hoja en caliente — se agrega la hoja nueva y el trabajo en curso se cierra con lo que ya estaba definido.
 - **Sin fallback:** una hoja sin `Verificación:` no se trabaja ni se cierra, con plan o sin plan; y tampoco se cierra una hoja cuya verificación no se cumplió.
 - **Documentación y validación cruzada:** Sin templates fijos (surge de la conversación o de una _skill_).
   - **Por defecto propone el humano y la IA pregunta.** La IA no abre con un plan: abre con preguntas sobre lo que el humano ya sabe que quiere —qué tiene en la cabeza, qué probó, qué le importa de esta hoja—. Ante un hueco ofrece el terreno, no la solución: las opciones conocidas, qué gana y qué pierde cada una, y qué pregunta diría cuál sirve. Elige el humano, y la idea, su motivo y sus decisiones se escriben donde los pone `sesion`. Si no conoce el dominio, la IA le enseña el terreno antes de pedirle que elija —confiar en la IA sin perder el porqué—. Si pide el plan («pensalo vos»), la IA lo piensa y se lo entrega con el porqué —por qué esa idea y no las otras—, como una hoja delegada.
@@ -237,11 +237,11 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
 
      | `sesion`    | `/pair:arrancar` carga                                                                                                                           | Bajo demanda                                                                           |
      | :---------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
-     | `por_hito`  | prosa del encabezado del hito + índice de hojas (una línea cada una: ID, título y estado) + el bloque `### tNN` del plan de la **hoja en curso** | el bloque del plan de la hoja siguiente cuando pasa a ser la actual (`/pair:task tNN`) |
+     | `por_hito`  | prosa del encabezado del hito + índice de hojas (una línea cada una: ID, título y estado) + el bloque `### tNN` del plan de la **hoja en curso** | el bloque del plan de la hoja siguiente cuando pasa a ser la actual (`/pair:tarea tNN`) |
      | `por_tarea` | la hoja en curso y su bloque `### tNN` del plan: idea, motivo, decisiones y verificación                                                         | nada más: la sesión es esa hoja                                                        |
 
    - El plan se carga siempre **por hoja**, en los dos modos: su idea, su motivo, sus decisiones y su verificación, y nada más. Lo que cambia con `sesion` es el alcance del índice —el hito entero o una sola hoja—, es decir, cuántas hojas recorre la conversación. Con `por_hito` el arranque **no** carga la sección `## Plan` completa: los bloques de las demás hojas se piden cuando hacen falta.
-   - Junto con eso entran la configuración activa de Pair y el `AGENTS.md` / _skills_ del proyecto. El resto se consulta bajo demanda con `/pair:task tNN`.
+   - Junto con eso entran la configuración activa de Pair y el `AGENTS.md` / _skills_ del proyecto. El resto se consulta bajo demanda con `/pair:tarea tNN`.
    - **El arranque contesta qué se hace hoy.** Qué contesta depende de `sesion`:
      - Con `sesion=por_hito`, una línea con la hoja en curso, y se detiene: no explica el mecanismo de la hoja, no adelanta los pasos ni los propone. El bloque del plan de esa hoja es la guía y la IA ejecuta. El humano trabaja y pregunta; ahí empieza la sesión de verdad.
      - Con `sesion=por_tarea`, anuncia la hoja en curso en una línea y **propone los pasos de la hoja** (ver el punto 2). La propuesta es implícita en `/pair:arrancar`: el pedido es el arranque mismo.
@@ -259,7 +259,7 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
    - **Por defecto implementa el humano:** sigue el plan acordado —la idea y sus decisiones— y la IA hace de _sparring_ —responde dudas, busca referencias y desafía decisiones— sin tocar código hasta que se lo pidan. Con `sesion=por_tarea` además **guía la sesión paso a paso** (ver el punto 2).
    - **La ayuda sube de a un escalón:** hay cinco niveles —una pregunta que reencuadra el problema, una pista conceptual, una referencia (documentación, un archivo del repo, el código de la librería), una firma o pseudocódigo, y el código—. El _sparring_ entra por el más bajo y sube solo cuando el humano se lo pide. Si lo ve trabado le ofrece una pista, y si pide la solución se la da: no es una regla ni una puerta, no hay ceremonia. Las reglas detalladas viven en la _skill_ de Pair, no en la hidratación.
    - **La delegación es conversación, no configuración:** cuando el humano le pide la hoja —"implementá esta hoja", "delegá esta hoja", "la programás vos"— la IA la implementa con todas sus herramientas, respetando el plan de esa hoja —su idea, sus decisiones y su verificación— y sin salirse del hito. No hay comando que armar ni permiso que abrir, y vale igual con `por_hito` y con `por_tarea`. Terminada la hoja no la cierra: se la entrega al humano para la revisión, explicada en tres líneas —qué hizo, cómo funciona y, si se desvió de la idea, en qué y por qué—; ese desvío lo decide el humano. Si dice "la hago yo", vuelve al asiento del sparring.
-   - **El alcance lo fija la hoja:** quien implementa no agranda la hoja en caliente. Un segundo resultado verificable se agrega como hoja nueva (`/pair:wbs add <título>`, ver la sección 4) y la hoja en curso se cierra con lo que ya estaba en su plan.
+   - **El alcance lo fija la hoja:** quien implementa no agranda la hoja en caliente. Un segundo resultado verificable se agrega como hoja nueva (`/pair:wbs agregar <título>`, ver la sección 4) y la hoja en curso se cierra con lo que ya estaba en su plan.
 
 4. **Revisión cruzada (puerta de calidad):** revisa quien no implementó; el harness no trackea quién escribió cada hoja, así que la regla la sostiene el protocolo.
    - **Si implementó el humano → revisa la IA:** Verifica lógica, posibles bugs, compilación sin errores ni _warnings_, cumplimiento exacto de la tarea y **que la `Verificación:` se cumpla**. La idea no se audita como contrato: si el código se desvió de ella, la IA **evalúa el desvío** —¿lo que quedó es mejor?, ¿cumple igual la verificación?— y se lo informa al humano con el porqué. Si el humano acepta el desvío, el bloque se actualiza: se reescribe `Idea:` con lo que quedó y se agrega una línea `Desvío:` con qué cambió y por qué. El resto del plan del hito no se precarga: se consulta bajo demanda si la revisión lo necesita.
@@ -288,7 +288,7 @@ corresponde.
 
 - **Agregar una hoja al hito en curso:** "agregá una hoja al hito", "esto no
   entra en la hoja", o un segundo resultado verificable que aparece en la Fase 3
-  o en la Fase 4. El contrato es fijo: `/pair:wbs add <título>` agrega la hoja a
+  o en la Fase 4. El contrato es fijo: `/pair:wbs agregar <título>` agrega la hoja a
   la WBS y le crea su bloque `### tNN` en `## Plan` con la `Verificación:`
   pendiente. El cambio **no queda cerrado** hasta guardar esa `Verificación:` de
   un renglón con `/pair:plan guardar`. Si el ajuste no cabe en una sola hoja, se

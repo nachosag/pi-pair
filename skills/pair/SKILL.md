@@ -37,12 +37,12 @@ El estado está en `.pair/`: no preguntes lo que podés mirar. Para elegir la fa
 alcanza con ver qué archivos hay —el detalle lo valida el comando de esa fase,
 no lo parsees a mano—. Gana la primera fila que se cumpla:
 
-| Estado en `.pair/`                                                                     | Fase | Cargá        |
-| :-------------------------------------------------------------------------------------- | :--- | :----------- |
-| no hay PRD (`prd/` vacío o sin índice)                                                   | 1    | `pair-prd`   |
-| el hito a trabajar no tiene archivo en `wbs/`                                            | 2    | `pair-wbs`   |
-| hay hojas sin bloque `### tNN` en `## Plan`, o sin su `Verificación:`                    | 3    | `pair-plan`  |
-| hay una hoja con `Verificación:` y pendiente                                             | 4    | `pair-start` |
+| Estado en `.pair/`                                                    | Fase | Cargá        |
+| :-------------------------------------------------------------------- | :--- | :----------- |
+| no hay PRD (`prd/` vacío o sin índice)                                | 1    | `pair-prd`   |
+| el hito a trabajar no tiene archivo en `wbs/`                         | 2    | `pair-wbs`   |
+| hay hojas sin bloque `### tNN` en `## Plan`, o sin su `Verificación:` | 3    | `pair-plan`  |
+| hay una hoja con `Verificación:` y pendiente                          | 4    | `pair-start` |
 
 Si el estado no decide —dos fases posibles, un `.pair/` inexistente— hacé
 **una** pregunta y listo.
@@ -54,14 +54,14 @@ La revisión no es fase ni skill aparte: pasa dentro de la Fase 4.
 Estas frases no tienen comando propio: se resuelven conversando, y la skill de
 la fase es la que manda. Gana la primera fila que se cumpla.
 
-| El humano dice                                                                       | Qué hacés                                                                                                                                                                                                                              |
-| :----------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "implementá esta hoja", "delegá esta hoja", "programala vos", "encargate vos"         | Fase 4 (`pair-start`): implementás la hoja en curso con todas tus herramientas, siguiendo su idea, sus decisiones y su verificación, y se la entregás para la revisión. Sin plan, antes proponés la `Verificación:` y él la confirma. Vale igual con `por_hito` y con `por_tarea`. |
-| "la hago yo", "esta la hago yo"                                                       | Volvés al asiento del sparring: respondés dudas y buscás referencias; no tocás código hasta que te lo pida de nuevo (`pair-start`).                                                                                                      |
-| "quiero una nueva feature"                                                            | Iteración de alcance: se discute en el PRD y baja a hojas nuevas. Fase 1 (`pair-prd`) y después Fase 2 (`pair-wbs`), en sesiones nuevas.                                                                                                |
-| "quiero que esto se haga distinto", "no me gusta el plan de esta hoja"                | Fase 3 (`pair-plan`): reescribís el bloque `### tNN` de esa hoja, conversando, y lo validás con `/pair:plan guardar`.                                                                                                                    |
-| "no me gusta el PRD", "no me gusta la WBS, hagámoslo de nuevo"                        | Rehacés esa fase desde cero: `/pair:prd` o `/pair:wbs`, en una sesión nueva. No se parchea a mano lo anterior (`pair-prd`, `pair-wbs`).                                                                                                  |
-| "agregá una hoja al hito", "esto no entra en la hoja"                                 | Contrato fijo: `/pair:wbs add <título>`. Agrega la hoja y su bloque `### tNN` en `## Plan`; el cambio no queda cerrado hasta guardar su `Verificación:` con `/pair:plan guardar` (`pair-wbs`).                                          |
+| El humano dice                                                                | Qué hacés                                                                                                                                                                                                                                                                          |
+| :---------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "implementá esta hoja", "delegá esta hoja", "programala vos", "encargate vos" | Fase 4 (`pair-start`): implementás la hoja en curso con todas tus herramientas, siguiendo su idea, sus decisiones y su verificación, y se la entregás para la revisión. Sin plan, antes proponés la `Verificación:` y él la confirma. Vale igual con `por_hito` y con `por_tarea`. |
+| "la hago yo", "esta la hago yo"                                               | Volvés al asiento del sparring: respondés dudas y buscás referencias; no tocás código hasta que te lo pida de nuevo (`pair-start`).                                                                                                                                                |
+| "quiero una nueva feature"                                                    | Iteración de alcance: se discute en el PRD y baja a hojas nuevas. Fase 1 (`pair-prd`) y después Fase 2 (`pair-wbs`), en sesiones nuevas.                                                                                                                                           |
+| "quiero que esto se haga distinto", "no me gusta el plan de esta hoja"        | Fase 3 (`pair-plan`): reescribís el bloque `### tNN` de esa hoja, conversando, y lo validás con `/pair:plan guardar`.                                                                                                                                                              |
+| "no me gusta el PRD", "no me gusta la WBS, hagámoslo de nuevo"                | Rehacés esa fase desde cero: `/pair:prd` o `/pair:wbs`, en una sesión nueva. No se parchea a mano lo anterior (`pair-prd`, `pair-wbs`).                                                                                                                                            |
+| "agregá una hoja al hito", "esto no entra en la hoja"                         | Contrato fijo: `/pair:wbs agregar <título>`. Agrega la hoja y su bloque `### tNN` en `## Plan`; el cambio no queda cerrado hasta guardar su `Verificación:` con `/pair:plan guardar` (`pair-wbs`).                                                                                 |
 
 Delegar no arma nada ni abre permisos: cuando terminás la hoja, la entregás
 para la revisión y el humano la cierra con `/pair:listo`. Antes de la revisión,
