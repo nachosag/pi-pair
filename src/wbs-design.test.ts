@@ -1,182 +1,177 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
-  designBlockOf,
-  leafCheck,
-  leafHasCheck,
-  stripDesignSection,
+  leafHasVerificacion,
+  leafVerificacion,
+  planBlockOf,
+  stripPlanSection,
 } from './wbs-design.ts'
 import { parseWbs } from './wbs.ts'
 
-const DESIGN = `## Hito 1 — Foundation
+const PLAN = `## Hito 1 — Fundaciones
 
 **Por qué este hito primero.** Hay un riesgo que ordena el trabajo.
 
-- [ ] t01 — Set up repo
-- [x] t02 — Add CI
+- [ ] t01 — Sembrar el repo
+- [x] t02 — CI
 - [ ] t03 — Endpoint list
 
-## Diseño
+## Plan
 
-### t01 — Set up repo
+### t01 — Sembrar el repo
 
-Check: \`bun test\` verde
+Idea: un solo paquete con bun.
+Motivo: menos ceremonia para arrancar.
+Decisiones:
+- tsconfig estricto desde el día uno
+- sin dependencias de runtime
+Verificación: código — \`bun test\` verde
+  - \`parseWbs(text)\` devuelve el doc
+Desvío:
+- se sumó un script de lint
 
-Contratos: \`parseWbs(text)\` devuelve el doc.
+### t02 — CI
 
-### t02 — Add CI
-
-Check: el workflow corre en el primer push
+Verificación: visual — el workflow corre en el primer push
 
 ### t03 — Endpoint list
 
-Check: GET /api devuelve 200
+Verificación: código — GET /api devuelve 200
 `
 
-describe('parseWbs + ## Diseño', () => {
-  test('parses one design block per leaf, keyed by leaf id', () => {
-    const doc = parseWbs(DESIGN)
-    const blocks = doc.milestones[0]?.designBlocks ?? []
+const at = (needle: string): number => PLAN.split('\n').indexOf(needle)
+
+describe('parseWbs + ## Plan', () => {
+  test('parsea un bloque de plan por hoja, con id y título', () => {
+    const doc = parseWbs(PLAN)
+    const blocks = doc.milestones[0]?.planBlocks ?? []
     expect(blocks.map((b) => b.id)).toEqual(['t01', 't02', 't03'])
     expect(blocks.map((b) => b.title)).toEqual([
-      'Set up repo',
-      'Add CI',
+      'Sembrar el repo',
+      'CI',
       'Endpoint list',
     ])
-    expect(blocks.map((b) => b.check)).toEqual([
-      '`bun test` verde',
-      'el workflow corre en el primer push',
-      'GET /api devuelve 200',
+    expect(blocks[0]?.lineIndex).toBe(at('### t01 — Sembrar el repo'))
+  })
+
+  test('lee idea, motivo, decisiones, verificación, detalle y desvío', () => {
+    const block = planBlockOf(parseWbs(PLAN), 't01')
+    expect(block?.idea).toBe('un solo paquete con bun.')
+    expect(block?.motivo).toBe('menos ceremonia para arrancar.')
+    expect(block?.decisiones).toEqual([
+      'tsconfig estricto desde el día uno',
+      'sin dependencias de runtime',
     ])
-    expect(blocks[0]?.detail).toBe(
-      'Contratos: `parseWbs(text)` devuelve el doc.',
-    )
-    expect(blocks[0]?.lineIndex).toBe(10)
+    expect(block?.verificacion).toBe('código — `bun test` verde')
+    expect(block?.verificacionDetalle).toEqual([
+      '- `parseWbs(text)` devuelve el doc',
+    ])
+    expect(block?.desvio).toEqual(['- se sumó un script de lint'])
+    expect(block?.detail).toBe('')
+    expect(block?.raw).toContain('Idea: un solo paquete con bun.')
   })
 
-  test('the first Check: line wins; a second one stays as detail', () => {
+  test('una Decisiones: con texto en el mismo renglón no pierde la decisión', () => {
+    const block = planBlockOf(
+      parseWbs(
+        [
+          '## Hito 1 — X',
+          '',
+          '- [ ] t01 — A',
+          '',
+          '## Plan',
+          '',
+          '### t01 — A',
+          '',
+          'Decisiones: una sola decisión',
+          'Verificación: código — la suite pasa',
+        ].join('\n'),
+      ),
+      't01',
+    )
+    expect(block?.decisiones).toEqual(['una sola decisión'])
+  })
+
+  test('un label ausente queda en null o lista vacía, nunca inventado', () => {
+    const block = planBlockOf(parseWbs(PLAN), 't02')
+    expect(block?.idea).toBeNull()
+    expect(block?.motivo).toBeNull()
+    expect(block?.decisiones).toEqual([])
+    expect(block?.verificacionDetalle).toEqual([])
+    expect(block?.desvio).toEqual([])
+    expect(block?.verificacion).toBe(
+      'visual — el workflow corre en el primer push',
+    )
+  })
+
+  test('un bloque con solo Verificación: es un bloque válido', () => {
     const doc = parseWbs(
       [
         '## Hito 1 — X',
         '',
         '- [ ] t01 — A',
         '',
-        '## Diseño',
+        '## Plan',
         '',
         '### t01 — A',
         '',
-        'Check: el primero',
-        'Check: el segundo',
-        '',
-        'Más detalle.',
+        'Verificación: código — la suite pasa',
       ].join('\n'),
     )
-    const block = designBlockOf(doc, 't01')
-    expect(block?.check).toBe('el primero')
-    expect(block?.detail).toContain('Check: el segundo')
-    expect(block?.detail).toContain('Más detalle.')
+    expect(leafHasVerificacion(doc, 't01')).toBe(true)
+    expect(leafVerificacion(doc, 't01')).toBe('código — la suite pasa')
   })
 
-  test('a block without Check: keeps check null instead of failing', () => {
-    const doc = parseWbs(
-      '## Hito 1 — X\n\n- [ ] t01 — A\n\n## Diseño\n\n### t01 — A\n\nCheck pendiente.\n',
+  test('la Idea: sigue hasta el próximo label, aunque ocupe dos renglones', () => {
+    const block = planBlockOf(
+      parseWbs(
+        [
+          '## Hito 1 — X',
+          '',
+          '- [ ] t01 — A',
+          '',
+          '## Plan',
+          '',
+          '### t01 — A',
+          '',
+          'Idea: una idea que se explica',
+          'en dos renglones.',
+          'Motivo: porque sí.',
+          'Verificación: código — la suite pasa',
+        ].join('\n'),
+      ),
+      't01',
     )
-    expect(designBlockOf(doc, 't01')?.check).toBeNull()
-    expect(leafHasCheck(doc, 't01')).toBe(false)
+    expect(block?.idea).toBe('una idea que se explica en dos renglones.')
+    expect(block?.motivo).toBe('porque sí.')
   })
 
-  test('designBlockOf, leafCheck and leafHasCheck resolve by leaf id', () => {
-    const doc = parseWbs(DESIGN)
-    expect(designBlockOf(doc, 't03')?.title).toBe('Endpoint list')
-    expect(leafCheck(doc, 't03')).toBe('GET /api devuelve 200')
-    expect(leafHasCheck(doc, 't03')).toBe(true)
-    expect(designBlockOf(doc, 't99')).toBeNull()
-    expect(leafCheck(doc, 't99')).toBeNull()
-    expect(leafHasCheck(doc, 't99')).toBe(false)
-  })
-
-  test('a file without ## Diseño parses with no blocks and no loose text', () => {
-    const doc = parseWbs('## Hito 1 — X\n\n- [ ] t01 — Solo título\n')
-    expect(doc.milestones[0]?.designBlocks).toEqual([])
-    expect(doc.milestones[0]?.looseDesignText).toBe('')
-    expect(leafHasCheck(doc, 't01')).toBe(false)
-  })
-
-  test('loose text under ## Diseño, outside a block, is detected', () => {
-    const doc = parseWbs(
-      [
-        '## Hito 1 — X',
-        '',
-        '- [ ] t01 — A',
-        '',
-        '## Diseño',
-        '',
-        'Contexto que no es de ninguna hoja.',
-        '',
-        '### t01 — A',
-        '',
-        'Check: el check',
-      ].join('\n'),
+  test('la segunda Verificación: de un bloque queda como texto, no pisa la primera', () => {
+    const block = planBlockOf(
+      parseWbs(
+        [
+          '## Hito 1 — X',
+          '',
+          '- [ ] t01 — A',
+          '',
+          '## Plan',
+          '',
+          '### t01 — A',
+          '',
+          'Verificación: la primera',
+          '',
+          'Verificación: la segunda',
+        ].join('\n'),
+      ),
+      't01',
     )
-    expect(doc.milestones[0]?.looseDesignText).toBe(
-      'Contexto que no es de ninguna hoja.',
-    )
-    expect(designBlockOf(doc, 't01')?.check).toBe('el check')
-  })
-
-  test('a ### heading that is not a leaf block is loose text, not design', () => {
-    const doc = parseWbs(
-      [
-        '## Hito 1 — X',
-        '',
-        '- [ ] t01 — A',
-        '',
-        '## Diseño',
-        '',
-        '### Convenciones',
-        '',
-        'Nada de esto es de una hoja.',
-      ].join('\n'),
-    )
-    expect(doc.milestones[0]?.designBlocks).toEqual([])
-    expect(doc.milestones[0]?.looseDesignText).toContain('### Convenciones')
-    expect(doc.milestones[0]?.looseDesignText).toContain(
-      'Nada de esto es de una hoja.',
-    )
-  })
-
-  test('each milestone reads only its own ## Diseño section', () => {
-    const doc = parseWbs(
-      [
-        '## Hito 1 — X',
-        '',
-        '- [ ] t01 — A',
-        '',
-        '## Diseño',
-        '',
-        '### t01 — A',
-        '',
-        'Check: el de A',
-        '',
-        '## Hito 2 — Y',
-        '',
-        '- [ ] t02 — B',
-        '',
-        '## Diseño',
-        '',
-        '### t02 — B',
-        '',
-        'Check: el de B',
-      ].join('\n'),
-    )
-    expect(doc.milestones[0]?.designBlocks.map((b) => b.id)).toEqual(['t01'])
-    expect(doc.milestones[1]?.designBlocks.map((b) => b.id)).toEqual(['t02'])
-    expect(leafCheck(doc, 't02')).toBe('el de B')
+    expect(block?.verificacion).toBe('la primera')
+    expect(block?.detail).toContain('Verificación: la segunda')
   })
 })
 
-describe('stripDesignSection', () => {
-  test('removes the ## Diseño section and keeps the rest', () => {
+describe('stripPlanSection', () => {
+  test('saca la sección de plan, vieja o nueva, y deja el resto', () => {
     const text = [
       '## Hito 1 — X',
       '',
@@ -194,19 +189,63 @@ describe('stripDesignSection', () => {
       '',
       '- [ ] t02 — b',
       '',
-      '## Diseño',
+      '## Plan',
       '',
       '### t02 — b',
       '',
+      'Verificación: código — la suite pasa',
+      '',
       'Otra nota al final.',
     ].join('\n')
-    const stripped = stripDesignSection(text)
+    const stripped = stripPlanSection(text)
     expect(stripped).not.toContain('## Diseño')
+    expect(stripped).not.toContain('## Plan')
     expect(stripped).not.toContain('Otra nota al final.')
     expect(stripped).not.toContain('fake — inyectada')
     expect(stripped).not.toContain('### t01 — a')
     expect(stripped).toContain('- [ ] t01 — a')
     expect(stripped).toContain('## Hito 2 — Y')
     expect(stripped).toContain('- [ ] t02 — b')
+  })
+})
+
+describe('parseWbs + ## Plan: id y alcance', () => {
+  test('planBlockOf, leafVerificacion y leafHasVerificacion resuelven por id', () => {
+    const doc = parseWbs(PLAN)
+    expect(planBlockOf(doc, 't03')?.title).toBe('Endpoint list')
+    expect(leafVerificacion(doc, 't03')).toBe('código — GET /api devuelve 200')
+    expect(leafHasVerificacion(doc, 't03')).toBe(true)
+    expect(planBlockOf(doc, 't99')).toBeNull()
+    expect(leafVerificacion(doc, 't99')).toBeNull()
+    expect(leafHasVerificacion(doc, 't99')).toBe(false)
+  })
+
+  test('cada hito lee solo su propia sección de plan', () => {
+    const doc = parseWbs(
+      [
+        '## Hito 1 — X',
+        '',
+        '- [ ] t01 — A',
+        '',
+        '## Plan',
+        '',
+        '### t01 — A',
+        '',
+        'Verificación: el de A',
+        '',
+        '## Hito 2 — Y',
+        '',
+        '- [ ] t02 — B',
+        '',
+        '## Plan',
+        '',
+        '### t02 — B',
+        '',
+        'Verificación: el de B',
+      ].join('\n'),
+    )
+    expect(doc.milestones[0]?.planBlocks.map((b) => b.id)).toEqual(['t01'])
+    expect(doc.milestones[1]?.planBlocks.map((b) => b.id)).toEqual(['t02'])
+    expect(leafVerificacion(doc, 't02')).toBe('el de B')
   })
 })

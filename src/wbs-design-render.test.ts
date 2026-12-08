@@ -1,79 +1,130 @@
 import { describe, expect, test } from 'bun:test'
 
+import type { WbsPlanBlock } from './wbs-design.ts'
+
 import {
-  MISSING_CHECK,
-  blockHasCheck,
-  parseDesignSection,
-  renderDesignBlock,
+  MISSING_VERIFICACION,
+  blockHasVerificacion,
+  parsePlanSection,
+  renderPlanBlock,
 } from './wbs-design.ts'
 
-/** One renderer for the `### tNN` block: the note, `## Diseño` and the messages. */
-describe('renderDesignBlock', () => {
-  test('escribe el bloque tal como va en la nota y bajo ## Diseño', () => {
+/** Un solo renderer para el bloque `### tNN`: la nota, `## Plan` y los mensajes. */
+const block = (over: Partial<WbsPlanBlock>): WbsPlanBlock => ({
+  id: 't01',
+  title: 'Sembrar repo',
+  idea: null,
+  motivo: null,
+  decisiones: [],
+  verificacion: null,
+  verificacionDetalle: [],
+  desvio: [],
+  detail: '',
+  raw: '',
+  lineIndex: 0,
+  ...over,
+})
+
+describe('renderPlanBlock', () => {
+  test('escribe idea, motivo, decisiones, verificación con su detalle y desvío', () => {
     expect(
-      renderDesignBlock({
-        id: 't01',
-        title: 'Sembrar repo',
-        check: 'el check',
-        detail: 'Contrato: POST /login devuelve 200.',
-        lineIndex: 0,
-      }),
+      renderPlanBlock(
+        block({
+          idea: 'un solo paquete con bun.',
+          motivo: 'menos ceremonia para arrancar.',
+          decisiones: ['tsconfig estricto', 'sin dependencias de runtime'],
+          verificacion: 'código — `bun test` verde',
+          verificacionDetalle: ['- la suite entera pasa'],
+          desvio: ['- se sumó un script de lint'],
+        }),
+      ),
     ).toBe(
-      '### t01 — Sembrar repo\n\nCheck: el check\n\nContrato: POST /login devuelve 200.',
+      [
+        '### t01 — Sembrar repo',
+        '',
+        'Idea: un solo paquete con bun.',
+        'Motivo: menos ceremonia para arrancar.',
+        'Decisiones:',
+        '- tsconfig estricto',
+        '- sin dependencias de runtime',
+        'Verificación: código — `bun test` verde',
+        '  - la suite entera pasa',
+        'Desvío:',
+        '  - se sumó un script de lint',
+      ].join('\n'),
     )
   })
 
-  test('sin detalle no deja renglones de más', () => {
+  test('sin idea, motivo, decisiones ni desvío no deja renglones de más', () => {
     expect(
-      renderDesignBlock({
-        id: 't02',
-        title: 'CI',
-        check: 'el workflow corre',
-        detail: '',
-        lineIndex: 0,
-      }),
-    ).toBe('### t02 — CI\n\nCheck: el workflow corre')
+      renderPlanBlock(
+        block({ verificacion: 'visual — el tablero lo muestra' }),
+      ),
+    ).toBe(
+      '### t01 — Sembrar repo\n\nVerificación: visual — el tablero lo muestra',
+    )
+    // Un label vacío (`Motivo:` sin texto) no se escribe como renglón suelto.
+    expect(
+      renderPlanBlock(block({ idea: '', motivo: '', verificacion: 'código' })),
+    ).toBe('### t01 — Sembrar repo\n\nVerificación: código')
   })
 
-  test('sin check escribe el placeholder, nunca un Check: vacío', () => {
-    const text = renderDesignBlock({
-      id: 't03',
-      title: 'Endpoint list',
-      check: null,
-      detail: '',
-      lineIndex: 0,
-    })
-    expect(MISSING_CHECK).toBe('(falta)')
-    expect(text).toBe('### t03 — Endpoint list\n\nCheck: (falta)')
+  test('sin verificación escribe el placeholder, nunca una Verificación: vacía', () => {
+    const text = renderPlanBlock(block({}))
+    expect(MISSING_VERIFICACION).toBe('(falta)')
+    expect(text).toBe('### t01 — Sembrar repo\n\nVerificación: (falta)')
   })
 
-  test('el placeholder vuelve a leerse como check ausente', () => {
-    const parsed = parseDesignSection(
-      ['### t03 — Endpoint list', '', `Check: ${MISSING_CHECK}`],
+  test('el placeholder vuelve a leerse como verificación ausente', () => {
+    const parsed = parsePlanSection(
+      ['### t01 — Sembrar repo', '', `Verificación: ${MISSING_VERIFICACION}`],
       0,
     )
-    expect(parsed.blocks[0]?.check).toBeNull()
+    expect(parsed.blocks[0]?.verificacion).toBeNull()
   })
 
-  test('blockHasCheck: solo un check real hace usable el bloque', () => {
-    expect(blockHasCheck(null)).toBe(false)
-    expect(
-      blockHasCheck({
-        id: 't01',
-        title: 'A',
-        check: null,
-        detail: '',
-        lineIndex: 0,
-      }),
-    ).toBe(false)
-    expect(
-      blockHasCheck({
-        id: 't01',
-        title: 'A',
-        check: 'la suite pasa',
-        detail: '',
-        lineIndex: 0,
-      }),
-    ).toBe(true)
+  test('lo renderizado se vuelve a parsear igual', () => {
+    const original = block({
+      idea: 'una idea.',
+      motivo: 'un motivo.',
+      decisiones: ['una decisión'],
+      verificacion: 'código — la suite pasa',
+      verificacionDetalle: ['- el caso borde'],
+      desvio: ['- nos desviamos'],
+    })
+    const parsed = parsePlanSection(renderPlanBlock(original).split('\n'), 0)
+      .blocks[0]
+    expect(parsed?.idea).toBe('una idea.')
+    expect(parsed?.motivo).toBe('un motivo.')
+    expect(parsed?.decisiones).toEqual(['una decisión'])
+    expect(parsed?.verificacion).toBe('código — la suite pasa')
+    expect(parsed?.verificacionDetalle).toEqual(['- el caso borde'])
+    expect(parsed?.desvio).toEqual(['- nos desviamos'])
+  })
+
+  test('el Desvío: no se traga el detalle: el round-trip conserva los dos', () => {
+    const original = block({
+      verificacion: 'test unitario',
+      desvio: ['- se cambió la solución'],
+      detail: 'El contrato es X: la pieza gira.',
+    })
+    const parsed = parsePlanSection(renderPlanBlock(original).split('\n'), 0)
+      .blocks[0]
+    expect(parsed?.desvio).toEqual(['- se cambió la solución'])
+    expect(parsed?.detail).toBe('El contrato es X: la pieza gira.')
+  })
+
+  test('un título vacío no deja el guion colgando en el heading', () => {
+    expect(renderPlanBlock(block({ title: '', verificacion: 'código' }))).toBe(
+      '### t01\n\nVerificación: código',
+    )
+  })
+
+  test('blockHasVerificacion: solo una verificación real hace usable el bloque', () => {
+    expect(blockHasVerificacion(null)).toBe(false)
+    expect(blockHasVerificacion(block({}))).toBe(false)
+    expect(blockHasVerificacion(block({ verificacion: 'la suite pasa' }))).toBe(
+      true,
+    )
   })
 })
