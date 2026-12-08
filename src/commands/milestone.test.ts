@@ -19,15 +19,20 @@ const WBS = [
   '- [ ] t01 — Sembrar repo',
   '- [ ] t02 — CI',
   '',
-  '## Diseño',
+  '## Plan',
   '',
   '### t01 — Sembrar repo',
   '',
-  'Check: la suite pasa',
+  'Idea: un repo mínimo',
+  'Motivo: alcanza para arrancar',
+  'Decisiones:',
+  '- bun y no node: menos configuración',
+  'Verificación: código — la suite pasa',
+  '  - el test de arranque pasa',
   '',
   '### t02 — CI',
   '',
-  'Check: el workflow corre',
+  'Verificación: consola — el workflow imprime ok',
   '',
 ].join('\n')
 
@@ -102,11 +107,11 @@ function wbsText(root: string): string {
   return fs.readFileSync(path.join(root, '.pair', 'wbs', 'hito-01.md'), 'utf8')
 }
 
-describe('/pair:start hidrata el diseño por hoja', () => {
-  test('por_hito: índice sin check y solo el bloque de la hoja en curso', async () => {
+describe('/pair:arrancar hidrata el plan por hoja', () => {
+  test('por_hito: índice sin verificación y solo el bloque de la hoja en curso', async () => {
     const h = harness({ sesion: 'por_hito' })
     try {
-      await h.run('pair:start', '1')
+      await h.run('pair:arrancar', '1')
       const msg = h.sent[0] ?? ''
       expect(msg).toContain('Hito actual: "Base"')
       expect(msg).toContain('Prosa del hito.')
@@ -115,23 +120,45 @@ describe('/pair:start hidrata el diseño por hoja', () => {
       expect(msg).not.toContain('·')
       expect(msg).toContain('Hoja en curso: t01 — Sembrar repo')
       expect(msg).toContain('### t01 — Sembrar repo')
-      expect(msg).toContain('Check: la suite pasa')
-      // Only the current leaf: never the whole `## Diseño` section.
+      expect(msg).toContain('Verificación: código — la suite pasa')
+      // Only the current leaf: never the whole `## Plan` section.
       expect(msg).not.toContain('### t02')
-      expect(msg).not.toContain('el workflow corre')
-      expect(msg).not.toContain('## Diseño')
+      expect(msg).not.toContain('el workflow imprime ok')
+      expect(msg).not.toContain('## Plan')
     } finally {
       h.dispose()
     }
   })
 
-  test('por_tarea: la hoja en curso y su bloque, sin índice, con pasos de la hoja', async () => {
+  test('la hidratación lleva idea, motivo, decisiones y verificación, en ese orden', async () => {
+    const h = harness({ sesion: 'por_hito' })
+    try {
+      await h.run('pair:arrancar', '1')
+      const msg = h.sent[0] ?? ''
+      const idea = msg.indexOf('Idea: un repo mínimo')
+      const motivo = msg.indexOf('Motivo: alcanza para arrancar')
+      const decisiones = msg.indexOf('- bun y no node: menos configuración')
+      const verificacion = msg.indexOf('Verificación: código — la suite pasa')
+      const detalle = msg.indexOf('el test de arranque pasa')
+      expect(idea).toBeGreaterThan(-1)
+      expect(motivo).toBeGreaterThan(idea)
+      expect(decisiones).toBeGreaterThan(motivo)
+      expect(verificacion).toBeGreaterThan(decisiones)
+      expect(detalle).toBeGreaterThan(verificacion)
+    } finally {
+      h.dispose()
+    }
+  })
+
+  test('por_tarea: la hoja en curso y su plan, sin índice, con pasos de la hoja', async () => {
     const h = harness({ sesion: 'por_tarea' })
     try {
-      await h.run('pair:start', '1')
+      await h.run('pair:arrancar', '1')
       const msg = h.sent[0] ?? ''
       expect(msg).toContain('Hoja en curso: t01 — Sembrar repo')
-      expect(msg).toContain('Check: la suite pasa')
+      expect(msg).toContain('Verificación: código — la suite pasa')
+      expect(msg).toContain('Idea: un repo mínimo')
+      expect(msg).toContain('Decisiones:')
       expect(msg).toContain('pasos de la hoja')
       expect(msg).not.toContain('Hojas del hito')
       expect(msg).not.toContain('t02')
@@ -140,17 +167,18 @@ describe('/pair:start hidrata el diseño por hoja', () => {
     }
   })
 
-  test('sin bloque de diseño pide /pair:design y no inventa el Check:', async () => {
+  test('sin Verificación: pide /pair:plan y no inventa el plan', async () => {
     const h = harness(
       { sesion: 'por_hito' },
       '## Hito 1 — Base\n\n- [ ] t01 — A\n',
     )
     try {
       const before = wbsText(h.root)
-      await h.run('pair:start', '1')
+      await h.run('pair:arrancar', '1')
       const msg = h.sent[0] ?? ''
       expect(msg).toContain('Hoja en curso: t01 — A')
-      expect(msg).toContain('/pair:design')
+      expect(msg).toContain('/pair:plan')
+      expect(msg).toContain('Verificación:')
       expect(msg).not.toContain('### t01')
       expect(wbsText(h.root)).toBe(before)
     } finally {
@@ -158,44 +186,61 @@ describe('/pair:start hidrata el diseño por hoja', () => {
     }
   })
 
-  test('el texto suelto bajo ## Diseño emite un warning en una línea', async () => {
+  test('sin plan y con la hoja delegada: la IA propone la Verificación: y el humano confirma', async () => {
+    const h = harness(
+      { sesion: 'por_tarea' },
+      '## Hito 1 — Base\n\n- [ ] t01 — A\n',
+    )
+    try {
+      await h.run('pair:arrancar', '1')
+      const msg = h.sent[0] ?? ''
+      expect(msg).toContain('proponé')
+      expect(msg).toContain('la confirma')
+      expect(msg).toContain('/pair:plan guardar')
+    } finally {
+      h.dispose()
+    }
+  })
+
+  test('el texto suelto bajo ## Plan emite un warning en una línea', async () => {
     const wbs = [
       '## Hito 1 — Base',
       '',
       '- [ ] t01 — A',
       '',
-      '## Diseño',
+      '## Plan',
       '',
       'Notas sueltas que no son de ninguna hoja',
       '',
       '### t01 — A',
       '',
-      'Check: A está hecho',
+      'Verificación: A está hecho',
       '',
     ].join('\n')
     const h = harness({ sesion: 'por_hito' }, wbs)
     try {
-      await h.run('pair:start', '1')
+      await h.run('pair:arrancar', '1')
       const msg = h.sent[0] ?? ''
       expect(msg).toContain('texto fuera de un bloque ### tNN')
       expect(msg).toContain('Notas sueltas')
-      expect(msg).toContain('Check: A está hecho')
+      expect(msg).toContain('Verificación: A está hecho')
+      expect(msg).toContain('/pair:plan guardar')
     } finally {
       h.dispose()
     }
   })
 })
 
-describe('/pair:task carga el bloque de la hoja pedida', () => {
-  test('devuelve el bloque de diseño de la hoja y su estado', async () => {
+describe('/pair:tarea carga el bloque de la hoja pedida', () => {
+  test('devuelve el plan de la hoja y su estado', async () => {
     const h = harness({ sesion: 'por_hito' })
     try {
-      await h.run('pair:start', '1')
-      await h.run('pair:task', 't02')
+      await h.run('pair:arrancar', '1')
+      await h.run('pair:tarea', 't02')
       const msg = h.sent.at(-1) ?? ''
       expect(msg).toContain('t02 — CI')
       expect(msg).toContain('### t02 — CI')
-      expect(msg).toContain('Check: el workflow corre')
+      expect(msg).toContain('Verificación: consola — el workflow imprime ok')
       expect(msg).not.toContain('### t01')
       expect(h.state.currentLeafId).toBe('t02')
     } finally {
@@ -207,24 +252,24 @@ describe('/pair:task carga el bloque de la hoja pedida', () => {
     const wbs = WBS.replace('- [ ] t02 — CI', '- [x] t02 — CI')
     const h = harness({ sesion: 'por_hito' }, wbs)
     try {
-      await h.run('pair:start', '1')
-      await h.run('pair:task', 't02')
+      await h.run('pair:arrancar', '1')
+      await h.run('pair:tarea', 't02')
       expect(h.sent.at(-1)).toContain('t02 — CI (ya completada)')
     } finally {
       h.dispose()
     }
   })
 
-  test('sin bloque de diseño lo dice y pide /pair:design', async () => {
+  test('sin Verificación: lo dice y pide /pair:plan', async () => {
     const h = harness(
       { sesion: 'por_hito' },
       '## Hito 1 — Base\n\n- [ ] t01 — A\n',
     )
     try {
-      await h.run('pair:start', '1')
-      await h.run('pair:task', 't01')
+      await h.run('pair:arrancar', '1')
+      await h.run('pair:tarea', 't01')
       const msg = h.sent.at(-1) ?? ''
-      expect(msg).toContain('/pair:design')
+      expect(msg).toContain('/pair:plan')
       expect(msg).not.toContain('### t01')
     } finally {
       h.dispose()

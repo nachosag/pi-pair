@@ -33,15 +33,15 @@ function filesOf(root: string, rev: string): string[] {
     .toSorted()
 }
 
-describe('/pair:done: el config default cierra la hoja y el hito de una vez', () => {
-  test('commitea el trabajo y después los docs, en un solo /pair:done', async () => {
+describe('/pair:listo: el config default cierra la hoja y el hito de una vez', () => {
+  test('commitea el trabajo y después los docs, en un solo /pair:listo', async () => {
     // Default config: frecuencia_commit=por_tarea + modo_commit=auto. El push
     // queda off para que la prueba no salga de la máquina.
     const h = harness(WBS, { modo_commit: 'auto', modo_push: 'off' })
     try {
       initRepo(h.root)
       fs.appendFileSync(path.join(h.root, 'app.ts'), 'export const b = 2\n')
-      await h.run('pair:done', 't01')
+      await h.run('pair:listo', 't01')
       expect(h.wbs()).toContain('- [x] t01 — A')
       expect(h.sent[0]).toContain('[Pair — cierre de hito]')
       // Dos commits de un solo cierre: primero el trabajo, después los docs.
@@ -65,7 +65,7 @@ describe('/pair:done: el config default cierra la hoja y el hito de una vez', ()
   })
 })
 
-describe('/pair:done: un commit rechazado no se vuelve a pedir', () => {
+describe('/pair:listo: un commit rechazado no se vuelve a pedir', () => {
   test('con modo_commit=manual, rechazar el commit de la hoja no re-pregunta ni pushea', async () => {
     // Commit por_tarea (default) + push por_hito: el cierre del hito tiene su
     // propio ciclo, pero después de un commit rechazado no debe correrlo.
@@ -82,7 +82,7 @@ describe('/pair:done: un commit rechazado no se vuelve a pedir', () => {
       git(h.root, ['init', '-q', '--bare', '.remote/origin.git'])
       git(h.root, ['remote', 'add', 'origin', '.remote/origin.git'])
       fs.appendFileSync(path.join(h.root, 'app.ts'), 'export const b = 2\n')
-      await h.run('pair:done', 't01')
+      await h.run('pair:listo', 't01')
       expect(h.wbs()).toContain('- [x] t01 — A')
       expect(h.sent[0]).toContain('[Pair — cierre de hito]')
       // Un solo pedido: el commit de la hoja. Nada de push después del rechazo.
