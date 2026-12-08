@@ -5,12 +5,12 @@ de [Pi](https://github.com/earendil-works/pi): simula a dos programadores
 trabajando simultáneamente sobre una misma tarea, colaborando continuamente para
 resolver un problema, escribir código, revisar decisiones y mejorar la calidad
 de la solución. Lo hace con sesiones desechables, una WBS viva como único estado
-persistente y review cruzado en cada artefacto.
+persistente y revisión cruzada en cada artefacto.
 
 El protocolo completo está especificado en [`workflow.md`](./workflow.md); este
 paquete lo hace cumplir: hidratación de las sesiones, las puertas del protocolo
-—el diseño con su `Check:` cerrado antes de codear, el `Check:` cumplido antes
-de cerrar, el review cruzado y los commits y pushes de los cierres— y la
+—la `Verificación:` confirmada antes de codear, la verificación cumplida antes
+de cerrar, la revisión cruzada y los commits y pushes de los cierres— y la
 validación de la WBS.
 
 El agente no trabaja con las manos atadas: tiene todas sus herramientas y el
@@ -20,8 +20,8 @@ capacidad crítica para resolver problemas, uno aprende programando y lidiando
 con la frustración, y el cómo importa tanto como el qué —nada de proyectos caja
 negra—. Quién implementa lo decide la conversación: por defecto escribe el
 humano y el agente hace de _sparring_; cuando le delegás la hoja —"implementá
-esta hoja"— la implementa y te la entrega para el review, y la cerrás vos con
-`/pair:done`.
+esta hoja"— la implementa y te la entrega para la revisión, y la cerrás vos con
+`/pair:listo`.
 
 ## Instalación
 
@@ -52,62 +52,80 @@ ese checkout, así que actualizá el checkout (`git pull`) y después corré
    cierre de hoja.
 2. **Fase 2 — WBS** (`/pair:wbs`, `/pair:wbs 3` para una ventana): desglose
    incremental, un hito por vez. Cada hoja es una línea: `tNN — título`
-   imperativo, sin check; el `Check:` de cada hoja vive en su bloque de
-   diseño. `/pair:wbs save` valida la estructura (IDs únicos, títulos que
-   digan qué hacer) y commitea la WBS. `/pair:wbs add <título>` suma una hoja
-   al hito en curso cuando el alcance crece a mitad de camino.
-3. **Fase 3 — Diseño técnico** (`/pair:design`, obligatoria): resuelve el
-   `Check:` de cada hoja, los contratos, los casos borde y las fronteras antes
-   de programar. La granularidad la fija `sesion`: la hoja en curso
-   (`por_tarea`, por defecto) o el hito entero (`por_hito`); `/pair:design`
-   hidrata las hojas que todavía no tienen su bloque con `Check:`.
-   Por defecto propone el humano y la IA pregunta: en vez de un diseño ofrece el
-   terreno —las opciones conocidas y qué gana y pierde cada una—, enseña el
-   terreno cuando el humano no conoce el dominio y diseña solo si se lo pide
-   («diseñalo vos»), entregándolo con el porqué.
-   Ese "antes de programar" es el enfoque **calidad**; el diseño pregunta cuál
-   se usa —**calidad** o **aprender** (armarlo como salga, aprender de los
-   errores y refactorizar después)—, lo elige el humano y queda escrito donde
-   lo pone `sesion`: la prosa del encabezado con `por_hito`, el bloque de la
-   hoja con `por_tarea`. El bloque nombra también las **Herramientas** (qué
-   librerías y por qué) y ninguna librería es magia: su código se abre y se lee.
-   `/pair:design save <nota>` es la puerta de atomicidad: **mergea los bloques
-   `### tNN — título` de la nota por id** en la sección `## Diseño` del archivo
-   del hito (los bloques de las otras hojas no se tocan) y valida que cada hoja
-   diseñada tenga un `Check:` en un renglón antes de escribir; si no entra, la
-   hoja se parte con `/pair:wbs add <título>` y no se guarda nada. Después la
-   commitea con la WBS.
-4. **Fase 4 — Implementación** (`/pair:start`, `/pair:task`, `/pair:review`,
-   `/pair:done`): una sesión nueva por hoja (o por hito, con
+   imperativo, sin verificación; la `Verificación:` de cada hoja vive en su
+   bloque del plan. `/pair:wbs save` valida la estructura (IDs únicos, títulos
+   que digan qué hacer) y commitea la WBS. `/pair:wbs add <título>` suma una
+   hoja al hito en curso cuando el alcance crece a mitad de camino.
+3. **Fase 3 — Plan** (`/pair:plan`, opcional): en una sesión nueva se carga la
+   hoja —o el hito entero, con `por_hito`— y se hace una lluvia de ideas: cada
+   idea central con su pro y su contra, sin ninguna marcada como recomendada,
+   porque el pro y el contra de cada una _son_ la recomendación. Elige el
+   humano; la IA discute una vez si ve un motivo equivocado y, si el humano no
+   conoce el dominio, le enseña el terreno antes de ofrecer ideas. Elegida la
+   idea, las preguntas de adentro se resuelven en la misma conversación y se
+   anotan como decisiones, una línea cada una: `decisión + motivo`, solo cuando
+   se decidieron. Una subidea que pide un segundo resultado verificable es otra
+   hoja (`/pair:wbs add <título>`).
+   Se guarda solo lo elegido, en el bloque `### tNN — título` de la sección
+   `## Plan`: `Idea:` (como punto de partida, puede cambiar), `Motivo:` (el
+   juicio del humano sobre por qué esa) y `Decisiones:` (opcional). Las ideas
+   descartadas no se guardan, y contratos, formas de los datos y fronteras de
+   archivos dejaron de ser secciones obligatorias: si importan, son decisiones.
+   Lo único obligatorio es la `Verificación:`: dice el tipo —`código` (los tests
+   significativos, cada uno con la propiedad que importa), `visual` (los pasos:
+   qué apretás y qué tenés que ver), `consola` (un script o una expresión de
+   devtools y lo que imprime) o `presupuesto` (un umbral medible)— y los tests o
+   los pasos van indentados debajo. Leer el código para ver si «se ve bien» no
+   es una verificación.
+   Nunca se guarda sin el OK del humano: si implementa el humano, la IA pregunta
+   cómo se verifica, el humano elige el tipo —los tests no se imponen por
+   defecto— y la IA la escribe y se la lee de vuelta; si implementa la IA
+   («encargate vos» después de `/pair:arrancar`), la IA propone la línea, el
+   humano la confirma o la corrige, y después se implementa. Sin plan no hay
+   `Idea:` ni `Motivo:`: alcanza con la `Verificación:`.
+   `/pair:plan guardar` es la puerta de atomicidad: **mergea los bloques
+   `### tNN — título` por id** en la sección `## Plan` del archivo del hito
+   (los bloques de las otras hojas no se tocan) y valida que cada hoja
+   planificada tenga su `Verificación:` antes de escribir; si la verificación
+   pide un segundo resultado, la hoja se parte con `/pair:wbs add <título>` y no
+   se guarda nada. Después la commitea con la WBS.
+4. **Fase 4 — Implementación** (`/pair:arrancar`, `/pair:task`,
+   `/pair:revisar`, `/pair:listo`): una sesión nueva por hoja (o por hito, con
    `sesion=por_hito`); la IA carga el hito actual —encabezado e índice de hojas
-   con `por_hito`, solo la hoja en curso con `por_tarea`— y el bloque de diseño
-   de esa hoja: el diseño se carga siempre por hoja, nunca la sección
-   `## Diseño` completa. Más la config. Con `por_tarea` el arranque además
-   propone los **pasos de la hoja**, derivados de su bloque de diseño y nunca
-   persistidos; con `por_hito` contesta la hoja de hoy y se detiene. Si a la
-   hoja en curso le falta el bloque o su `Check:`, el arranque no lo inventa:
-   pide `/pair:design` y para. `/pair:done` se niega a cerrar una hoja sin
-   bloque con `Check:`.
+   con `por_hito`, solo la hoja en curso con `por_tarea`— y el bloque de esa
+   hoja: su idea, su motivo, sus decisiones y su verificación, y nada más. Más
+   la config. Con `por_tarea` el arranque además propone los **pasos de la
+   hoja**, derivados de su plan y nunca persistidos; con `por_hito` contesta la
+   hoja de hoy y se detiene. Si la hoja no tiene bloque porque no hubo plan, el
+   arranque no lo inventa ni la manda a planificar: propone la línea
+   `Verificación:` en un renglón, la confirmás o la corregís, y recién entonces
+   se implementa. `/pair:listo` se niega a cerrar una hoja sin `Verificación:` o
+   con la verificación sin cumplir.
    Sin herramientas bloqueadas ni permisos que abrir: la IA conserva todas sus
    herramientas y hace de sparring hasta que le pedís la hoja en la
-   conversación ("implementá esta hoja"); ahí la implementa y te la entrega para
-   el review, que es de quien no implementó. El sparring ayuda en cinco niveles
-   —una pregunta que reencuadra, una pista conceptual, una referencia, una
-   firma o pseudocódigo, el código— y sube solo cuando se lo pedís: si te ve
-   trabado te ofrece una pista, y la solución te la da si la pedís, sin
-   ceremonia. La hoja delegada te la entrega explicada en tres líneas —qué hizo
-   y cómo funciona— y el review te dice qué corregir y por qué.
-   `/pair:done` es el único cierre:
+   conversación ("implementá esta hoja", "encargate vos"); ahí la implementa y
+   te la entrega para la revisión, que es de quien no implementó. El sparring
+   ayuda en cinco niveles —una pregunta que reencuadra, una pista conceptual,
+   una referencia, una firma o pseudocódigo, el código— y sube solo cuando se lo
+   pedís: si te ve trabado te ofrece una pista, y la solución te la da si la
+   pedís, sin ceremonia. La hoja delegada te la entrega explicada en tres
+   líneas —qué hizo, cómo funciona y en qué se desvió de la idea— y la revisión
+   te dice qué corregir y por qué. Si el que implementó fuiste vos y el código
+   se fue de la idea, la revisión no controla adherencia: evalúa el desvío —si
+   es mejor, si igual cumple la verificación— y, si lo aceptás, actualiza
+   `Idea:` y agrega una línea `Desvío:` con qué cambió y por qué. Lo ya decidido
+   no se reabre solo.
+   `/pair:listo` es el único cierre:
    marca la hoja, commitea y pushea según config y, si era la última pendiente
    del hito, cierra el hito en el mismo comando con la verificación de
    integración y el commit de `frecuencia_commit=por_hito`.
 5. **Gestión de cambios** (lenguaje natural, sin comando propio): "agregá una
    hoja al hito" → `/pair:wbs add <título>`, que crea la hoja y su bloque
-   `### tNN` en `## Diseño` con el `Check:` pendiente; el cambio no se cierra
-   hasta guardar ese `Check:` de un renglón con `/pair:design save`. "Quiero una
-   nueva feature" → iteración de alcance: PRD y después WBS, en sesiones nuevas.
-   "No me gusta el diseño de esta hoja" → se reescribe el bloque y se valida con
-   `/pair:design save`.
+   `### tNN` en `## Plan` con la `Verificación:` pendiente; el cambio no se
+   cierra hasta guardar esa `Verificación:` de un renglón con
+   `/pair:plan guardar`. "Quiero una funcionalidad nueva" → iteración de
+   alcance: PRD y después WBS, en sesiones nuevas. "No me gusta el plan de esta
+   hoja" → se reescribe el bloque y se valida con `/pair:plan guardar`.
 
 ## Estado en el repo
 
@@ -116,39 +134,43 @@ ese checkout, así que actualizá el checkout (`git pull`) y después corré
 ├── config.json   # frecuencias y modos de commit/push, sesion
 ├── prd/          # un archivo por sección + index.md (fuente de verdad, bajo demanda)
 └── wbs/          # un hito-NN.md por hito + index.md; único estado entre sesiones
-    └── hito-01.md  # '## Hito 1 — ...', hojas tNN y su sección '## Diseño'
+    └── hito-01.md  # '## Hito 1 — ...', hojas tNN y su sección '## Plan'
 ```
+
+Un `.pair/` viejo se sigue leyendo: la sección `## Diseño` y la etiqueta
+`Check:` valen como `## Plan` y `Verificación:`, y `/pair:plan guardar` lo
+reescribe en el formato nuevo.
 
 ## Comandos
 
-| Comando                             | Qué hace                                                                                                             |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `/pair:config [clave=valor ...]`    | Lee o setea la configuración; una clave desconocida se rechaza                                                       |
-| `/pair:prd [delegar\|save]`         | Fase 1: PRD; `save` commitea los docs y cierra la fase                                                               |
-| `/pair:wbs [N\|add <título>\|save]` | Fase 2: desglose en hojas de una línea; `add` suma una hoja, `save` commitea la WBS                                  |
-| `/pair:design [hito\|save <nota>]`  | Fase 3: diseño por `sesion`; `save` mergea los bloques `### tNN` y es la puerta del `Check:`                         |
-| `/pair:start [hito]`                | Fase 4: hidrata el hito y el bloque de diseño de la hoja en curso (PRD excluido); pide `/pair:design` si falta       |
-| `/pair:task [id]`                   | Hoja en curso: anuncia la hoja y carga su bloque de diseño                                                           |
-| `/pair:review [id]`                 | Puerta de calidad: revisa quien no implementó la hoja                                                                |
-| `/pair:done [id]`                   | Cierra la hoja (commit y push según config); en la última pendiente cierra el hito; sin bloque con `Check:` se niega |
+| Comando                           | Qué hace                                                                                                           |
+| :-------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `/pair:config [clave=valor ...]`  | Lee o setea la configuración; una clave desconocida se rechaza                                                     |
+| `/pair:prd [delegar|save]`        | Fase 1: PRD; `save` commitea los docs y cierra la fase                                                             |
+| `/pair:wbs [N|add <título>|save]` | Fase 2: desglose en hojas de una línea; `add` suma una hoja, `save` commitea la WBS                                |
+| `/pair:plan [hito|guardar]`       | Fase 3 (opcional): ideas con pro y contra; `guardar` escribe los bloques y es la puerta de la `Verificación:`      |
+| `/pair:arrancar [hito]`           | Fase 4: hidrata la hoja con su plan (idea, motivo, decisiones y verificación); sin plan propone la `Verificación:` |
+| `/pair:task [id]`                 | Hoja en curso: anuncia la hoja y carga su bloque del plan                                                          |
+| `/pair:revisar [id]`              | Puerta de calidad: revisa quien no implementó y evalúa el desvío de la idea                                        |
+| `/pair:listo [id]`                | Cierra la hoja (commit y push según config); en la última pendiente cierra el hito; sin `Verificación:` se niega   |
 
 ### Entrada por lenguaje natural
 
 El lenguaje natural es la interfaz principal; los comandos son la maquinaria que
 hay abajo. Las skills viajan con el paquete: una por fase — `pair-prd`,
-`pair-wbs`, `pair-design` y `pair-start` — más `pair`, el router que resuelve la
+`pair-wbs`, `pair-plan` y `pair-start` — más `pair`, el router que resuelve la
 fase desde el estado de `.pair/`. Las skills invocan los comandos y nunca los
 reemplazan: la validación, la hidratación y los commits siguen en el código.
 
-| Decís                                                                | Entra en                                                                                           |
-| :------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------- |
-| "implementá esta hoja", "delegá esta hoja", "la hago yo"             | Fase 4 (`pair-start`): la IA implementa la hoja o vuelve al sparring                               |
-| "quiero una nueva feature"                                           | Fase 1 (`pair-prd`) y después Fase 2 (`pair-wbs`): itera el alcance y baja a hojas nuevas          |
-| "no me gusta el diseño, hagámoslo de nuevo"                          | Fase 3 (`pair-design`): reescribe el bloque de la hoja y lo valida con `/pair:design save`         |
-| "agregá una hoja al hito"                                            | Fase 2 (`pair-wbs`): `/pair:wbs add <título>`, con el `Check:` pendiente hasta `/pair:design save` |
-| "no me gusta el PRD", "no me gusta la WBS, hagámoslo de nuevo"       | Rehace esa fase con `/pair:prd` o `/pair:wbs` en una sesión nueva                                  |
-| "quiero hacer el PRD", "desglosar el hito", "quiero hacer el diseño" | La fase que corresponda, en una sesión nueva                                                       |
-| "qué tengo que hacer hoy", "arranco"                                 | Fase 4 (`pair-start`)                                                                              |
+| Decís                                                              | Entra en                                                                                                     |
+| :----------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
+| "implementá esta hoja", "encargate vos", "la hago yo"              | Fase 4 (`pair-start`): la IA implementa la hoja o vuelve al sparring                                         |
+| "quiero una funcionalidad nueva"                                   | Fase 1 (`pair-prd`) y después Fase 2 (`pair-wbs`): itera el alcance y baja a hojas nuevas                    |
+| "no me gusta el plan, hagámoslo de nuevo"                          | Fase 3 (`pair-plan`): reescribe el bloque y lo valida con `/pair:plan guardar`                               |
+| "agregá una hoja al hito"                                          | Fase 2 (`pair-wbs`): `/pair:wbs add <título>`; la `Verificación:` queda pendiente hasta `/pair:plan guardar` |
+| "no me gusta el PRD", "no me gusta la WBS, hagámoslo de nuevo"     | Rehace esa fase con `/pair:prd` o `/pair:wbs` en una sesión nueva                                            |
+| "quiero hacer el PRD", "desglosar el hito", "quiero hacer el plan" | La fase que corresponda, en una sesión nueva                                                                 |
+| "qué tengo que hacer hoy", "arranco"                               | Fase 4 (`pair-start`)                                                                                        |
 
 ## Configuración
 
@@ -171,7 +193,7 @@ la lista se rechazan con la lista de válidos.
 
 Los documentos (`.pair/`) van en su propio commit, nunca mezclados con el
 código: `docs(pair): PRD — …`, `docs(pair): WBS — …`. Podés commitearlos cuando
-cierres cada fase con `/pair:prd save`, `/pair:wbs save` y `/pair:design save`, o
+cierres cada fase con `/pair:prd save`, `/pair:wbs save` y `/pair:plan guardar`, o
 esperar al cierre de hoja/hito según `frecuencia_commit`. El push corre con su
 propia frecuencia y además después de cualquier cierre que haya commiteado (un
 commit que nadie publica es un error de apareo). El remoto se resuelve como lo
@@ -185,7 +207,7 @@ push no se intentan.
 
 ## Límites conocidos (v1)
 
-- `getArgumentCompletions` de `/pair:start` lee la WBS con `process.cwd()`
+- `getArgumentCompletions` de `/pair:arrancar` lee la WBS con `process.cwd()`
   (el cwd del comando es el autoritativo).
 
 ## Desarrollo
