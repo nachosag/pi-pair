@@ -1,6 +1,6 @@
 ---
 name: pair
-description: Protocolo de desarrollo Pair: sesiones desechables por fase, WBS viva como único estado y review cruzado. Cargar cuando la sesión corre bajo Pair, al ejecutar cualquier comando /pair:*, o cuando pregunten por el workflow Pair (pair programming, workflow, en qué fase estoy).
+description: 'Protocolo de desarrollo Pair: sesiones desechables por fase, WBS viva como único estado y review cruzado. Cargar cuando la sesión corre bajo Pair, al ejecutar cualquier comando /pair:*, o cuando pregunten por el workflow Pair (pair programming, workflow, en qué fase estoy).'
 ---
 
 # Pair — router del protocolo

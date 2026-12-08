@@ -1,6 +1,6 @@
 ---
 name: pair-start
-description: Fase 4 de Pair: arrancar la sesión de trabajo y saber qué hoja toca hoy. Cargar cuando el usuario diga "qué tengo que hacer hoy", "que tengo que hacer hoy", "arranco", "quiero arrancar la sesión", "sigo con la hoja", "quiero trabajar la tarea", "implementá esta hoja", "delegá esta hoja", "la hago yo", "what should I work on today", o pregunte por su tarea actual (today, next task).
+description: 'Fase 4 de Pair: arrancar la sesión de trabajo y saber qué hoja toca hoy. Cargar cuando el usuario diga "qué tengo que hacer hoy", "que tengo que hacer hoy", "arranco", "quiero arrancar la sesión", "sigo con la hoja", "quiero trabajar la tarea", "implementá esta hoja", "delegá esta hoja", "la hago yo", "what should I work on today", o pregunte por su tarea actual (today, next task).'
 ---
 
 # Pair — Fase 4: Implementación

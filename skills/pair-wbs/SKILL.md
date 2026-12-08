@@ -1,6 +1,6 @@
 ---
 name: pair-wbs
-description: Fase 2 de Pair: desglosar el próximo hito en hojas atómicas. Cargar cuando el usuario diga "quiero hacer la wbs", "quiero hacer la WBS", "desglosar el hito", "quiero desglosar", "qué tareas hay en este hito", "agregá una hoja al hito", "no me gusta la WBS, hagámoslo de nuevo", o pida un work breakdown structure (breakdown, tasks).
+description: 'Fase 2 de Pair: desglosar el próximo hito en hojas atómicas. Cargar cuando el usuario diga "quiero hacer la wbs", "quiero hacer la WBS", "desglosar el hito", "quiero desglosar", "qué tareas hay en este hito", "agregá una hoja al hito", "no me gusta la WBS, hagámoslo de nuevo", o pida un work breakdown structure (breakdown, tasks).'
 ---
 
 # Pair — Fase 2: WBS

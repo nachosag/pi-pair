@@ -1,6 +1,6 @@
 ---
 name: pair-design
-description: Fase 3 de Pair: diseñar el hito o la hoja antes de codear, con el Check: de cada hoja cerrado en una línea. Cargar cuando el usuario diga "quiero hacer el plan del hito", "quiero hacer el plan de la tarea", "quiero hacer el diseño", "diseñar esto antes de codear", "quiero diseñar la hoja", "quiero que esto se haga distinto", "no me gusta el diseño de esta hoja", o pida un technical design (design doc, plan).
+description: 'Fase 3 de Pair: diseñar el hito o la hoja antes de codear, con el Check: de cada hoja cerrado en una línea. Cargar cuando el usuario diga "quiero hacer el plan del hito", "quiero hacer el plan de la tarea", "quiero hacer el diseño", "diseñar esto antes de codear", "quiero diseñar la hoja", "quiero que esto se haga distinto", "no me gusta el diseño de esta hoja", o pida un technical design (design doc, plan).'
 ---
 
 # Pair — Fase 3: Diseño técnico

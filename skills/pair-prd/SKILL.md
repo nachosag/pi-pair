@@ -1,6 +1,6 @@
 ---
 name: pair-prd
-description: Fase 1 de Pair: definir qué construimos y acotar el alcance de la primera versión. Cargar cuando el usuario diga "quiero hacer el prd", "quiero hacer el PRD", "definir qué construimos", "acotar el alcance", "quiero arrancar un proyecto", "quiero una nueva feature", "no me gusta el PRD, hagámoslo de nuevo", o pida un product requirements document (scope, requirements).
+description: 'Fase 1 de Pair: definir qué construimos y acotar el alcance de la primera versión. Cargar cuando el usuario diga "quiero hacer el prd", "quiero hacer el PRD", "definir qué construimos", "acotar el alcance", "quiero arrancar un proyecto", "quiero una nueva feature", "no me gusta el PRD, hagámoslo de nuevo", o pida un product requirements document (scope, requirements).'
 ---
 
 # Pair — Fase 1: PRD
