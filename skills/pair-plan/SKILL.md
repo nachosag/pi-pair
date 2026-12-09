@@ -8,8 +8,10 @@ description: 'Fase 3 de Pair: hacer el plan de la hoja o del hito como una lluvi
 ## Regla uno
 
 Corré `/pair:plan` y seguí su salida. El comando lee `.pair/`, hidrata, valida y
-commitea; no leas el archivo del hito a mano para reproducir lo que hace.
-`/pair:plan guardar` es la **puerta de atomicidad**.
+commitea; no leas el archivo del hito a mano para reproducir la hidratación. Lo
+que sí escribís vos —y es la única escritura que te toca— son los bloques
+`### tNN` de `## Plan` en el archivo del hito, a medida que el humano elige.
+`/pair:plan guardar`, pelado y sin nota, es la **puerta de atomicidad**.
 
 No existe `/pair:design`: si el usuario dice "diseño", es esta fase.
 
@@ -56,6 +58,12 @@ agrega una hoja con `/pair:wbs agregar <título>`.
 
 ## Qué se guarda
 
+El plan no viaja como argumento de ningún comando: lo escribís vos en el archivo
+del hito, sección `## Plan`, bloque `### tNN` de esa hoja, y lo vas actualizando
+ahí mismo mientras la conversación avanza —la idea elegida, después cada
+decisión, al final la `Verificación:`—. La versión escrita en el archivo es la
+única que existe.
+
 En el bloque `### tNN` de esa hoja, bajo `## Plan`:
 
 - `Idea:` la elegida, como punto de partida que puede cambiar.
@@ -88,15 +96,20 @@ La verificación nunca se guarda sin el OK explícito del humano.
 
 Con el humano implementando, le preguntás cómo quiere verificar y elige él el
 tipo: los tests no se imponen. Podés sugerir el que le quede a la hoja —estado
-sin render, `consola`; interfaz, `visual`—. La escribís, se la volvés a leer y
-recién ahí se guarda. Si dice "no hago tests", vale `visual`, `consola` o
-`presupuesto`.
+sin render, `consola`; interfaz, `visual`—. La escribís en su bloque del archivo,
+se la volvés a leer y recién ahí queda guardada. Si dice "no hago tests", vale
+`visual`, `consola` o `presupuesto`.
 
 ## Cierre
 
-`/pair:plan guardar` es la **puerta de atomicidad**: valida que cada hoja del
-bloque tenga su `Verificación:`. Después lo guarda en `## Plan` del archivo del
-hito y lo commitea con la WBS.
+Los bloques ya están escritos en `## Plan` del archivo del hito: al cierre no
+hay texto que pasarle al comando ni bloque que armar.
+
+`/pair:plan guardar` va **pelado**, sin nota, y es la **puerta de atomicidad**:
+valida que cada hoja en alcance tenga su `Verificación:` real en su bloque —el
+placeholder `(falta)` de una hoja recién agregada no cuenta— y commitea los docs
+con la WBS del hito. Si falta alguna, se niega y te dice cuál: la escribís en el
+archivo y volvés a correrlo del mismo modo.
 
 La Fase 4 (`pair-start`) arranca en una sesión nueva con la hoja, su idea, su
 motivo, sus decisiones y su verificación.
@@ -104,9 +117,11 @@ motivo, sus decisiones y su verificación.
 ## Cambios de plan
 
 "Quiero que esto se haga distinto", "no me gusta el plan de esta hoja": se
-resuelve acá, conversando. Reescribís el bloque `### tNN` de esa hoja y lo
-validás con `/pair:plan guardar`, que vuelve a pasar la puerta. El plan no se
-toca por afuera del comando: sin `guardar` el cambio no existe para la Fase 4.
+resuelve acá, conversando. Reescribís el bloque `### tNN` de esa hoja en el
+archivo del hito y lo validás con `/pair:plan guardar` —pelado, igual que en el
+primer plan—, que vuelve a pasar la puerta y commitea. El bloque se escribe en el
+archivo, pero sin `guardar` el cambio no existe para la Fase 4: no está validado
+ni commiteado.
 
 Si el cambio no entra en una hoja —pide un segundo resultado verificable— el
 camino es agregar la hoja con `/pair:wbs agregar <título>` y planearla; la hoja en

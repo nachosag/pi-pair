@@ -35,7 +35,9 @@ redactás vos y valida él.
 ## Cierre
 
 `/pair:wbs guardar` valida **solo estructura** —IDs únicos, títulos que digan qué
-hacer, ninguna hoja con detalle indentado de formato viejo— y commitea. Si algo
+hacer, ninguna hoja con detalle indentado de formato viejo— y commitea. Las hojas
+se escriben en `.pair/wbs/` durante la conversación: el único texto que viaja
+como argumento es el título de `agregar`, nunca el contenido del archivo. Si algo
 de eso está roto, se niega; no insistas ni lo arregles por afuera. La
 `Verificación:` de cada hoja no se valida acá: es de la Fase 3.
 
@@ -47,9 +49,9 @@ opcional; la `Verificación:` no.
 Agregar una hoja a mitad de hito no es una fase: es un cambio de alcance, y tiene
 un solo camino. Corré `/pair:wbs agregar <título>` —es el contrato fijo—: agrega la
 hoja al hito en curso y le crea su bloque `### tNN` en `## Plan` con la
-`Verificación:` pendiente. El cambio **no queda cerrado** hasta que guardes esa
-`Verificación:` con `/pair:plan guardar`; hasta entonces la hoja existe pero no
-se puede trabajar ni cerrar.
+`Verificación:` pendiente. El cambio **no queda cerrado** hasta que escribas esa
+`Verificación:` en su bloque de `## Plan` y corras `/pair:plan guardar`; hasta
+entonces la hoja existe pero no se puede trabajar ni cerrar.
 
 Aplica cuando el humano dice "agregá una hoja", cuando una hoja en curso no
 entra en un renglón o cuando aparece un segundo resultado verificable: se agrega

@@ -35,9 +35,10 @@ se va al cómo, anotalo y volvé al alcance.
 
 ## Cierre
 
-Con el PRD aprobado, `/pair:prd guardar` lo commitea en el momento y cierra la
-fase. Queda como fuente de verdad **bajo demanda**: las fases siguientes no lo
-cargan por defecto.
+El PRD son los archivos de `.pair/prd/`, que se escriben durante la
+conversación: el texto no viaja como argumento del comando. Con el PRD aprobado,
+`/pair:prd guardar` lo commitea en el momento y cierra la fase. Queda como
+fuente de verdad **bajo demanda**: las fases siguientes no lo cargan por defecto.
 
 La Fase 2 (`pair-wbs`) arranca en una sesión nueva, desde el PRD aprobado.
 

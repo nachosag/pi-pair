@@ -67,10 +67,12 @@ ese checkout, así que actualizá el checkout (`git pull`) y después corré
    se decidieron. Una subidea que pide un segundo resultado verificable es otra
    hoja (`/pair:wbs agregar <título>`).
    Se guarda solo lo elegido, en el bloque `### tNN — título` de la sección
-   `## Plan`: `Idea:` (como punto de partida, puede cambiar), `Motivo:` (el
-   juicio del humano sobre por qué esa) y `Decisiones:` (opcional). Las ideas
-   descartadas no se guardan, y contratos, formas de los datos y fronteras de
-   archivos dejaron de ser secciones obligatorias: si importan, son decisiones.
+   `## Plan` del archivo del hito, que la IA escribe y va actualizando durante
+   la conversación: `Idea:` (como punto de partida, puede cambiar), `Motivo:`
+   (el juicio del humano sobre por qué esa) y `Decisiones:` (opcional). El plan
+   nunca viaja como argumento de un comando. Las ideas descartadas no se
+   guardan, y contratos, formas de los datos y fronteras de archivos dejaron de
+   ser secciones obligatorias: si importan, son decisiones.
    Lo único obligatorio es la `Verificación:`: dice el tipo —`código` (los tests
    significativos, cada uno con la propiedad que importa), `visual` (los pasos:
    qué apretás y qué tenés que ver), `consola` (un script o una expresión de
@@ -83,12 +85,12 @@ ese checkout, así que actualizá el checkout (`git pull`) y después corré
    («encargate vos» después de `/pair:arrancar`), la IA propone la línea, el
    humano la confirma o la corrige, y después se implementa. Sin plan no hay
    `Idea:` ni `Motivo:`: alcanza con la `Verificación:`.
-   `/pair:plan guardar` es la puerta de atomicidad: **mergea los bloques
-   `### tNN — título` por id** en la sección `## Plan` del archivo del hito
-   (los bloques de las otras hojas no se tocan) y valida que cada hoja
-   planificada tenga su `Verificación:` antes de escribir; si la verificación
-   pide un segundo resultado, la hoja se parte con `/pair:wbs agregar <título>` y no
-   se guarda nada. Después la commitea con la WBS.
+   `/pair:plan guardar` va **pelado** y es la puerta de atomicidad: valida que
+   cada hoja en alcance tenga su `Verificación:` real en su bloque `### tNN` —el
+   placeholder `(falta)` de una hoja recién agregada no cuenta— y commitea los
+   docs con la WBS. Un texto detrás de `guardar` es un error. Si la verificación
+   pide un segundo resultado, la hoja se parte con
+   `/pair:wbs agregar <título>` y no se commitea nada.
 4. **Fase 4 — Implementación** (`/pair:arrancar`, `/pair:tarea`,
    `/pair:revisar`, `/pair:listo`): una sesión nueva por hoja (o por hito, con
    `sesion=por_hito`); la IA carga el hito actual —encabezado e índice de hojas
@@ -122,10 +124,11 @@ ese checkout, así que actualizá el checkout (`git pull`) y después corré
 5. **Gestión de cambios** (lenguaje natural, sin comando propio): "agregá una
    hoja al hito" → `/pair:wbs agregar <título>`, que crea la hoja y su bloque
    `### tNN` en `## Plan` con la `Verificación:` pendiente; el cambio no se
-   cierra hasta guardar esa `Verificación:` de un renglón con
+   cierra hasta escribir esa `Verificación:` en su bloque y correr
    `/pair:plan guardar`. "Quiero una funcionalidad nueva" → iteración de
    alcance: PRD y después WBS, en sesiones nuevas. "No me gusta el plan de esta
-   hoja" → se reescribe el bloque y se valida con `/pair:plan guardar`.
+   hoja" → se reescribe el bloque en el archivo del hito y se valida con
+   `/pair:plan guardar`.
 
 ## Estado en el repo
 
@@ -138,8 +141,8 @@ ese checkout, así que actualizá el checkout (`git pull`) y después corré
 ```
 
 Un `.pair/` viejo se sigue leyendo: la sección `## Diseño` y la etiqueta
-`Check:` valen como `## Plan` y `Verificación:`, y `/pair:plan guardar` lo
-reescribe en el formato nuevo.
+`Check:` valen como `## Plan` y `Verificación:`, y lo que se escribe de nuevo
+sale en el formato nuevo.
 
 ## Comandos
 
@@ -148,7 +151,7 @@ reescribe en el formato nuevo.
 | `/pair:config [clave=valor ...]`         | Lee o setea la configuración; una clave desconocida se rechaza                                                     |
 | `/pair:prd [delegar|guardar]`            | Fase 1: PRD; `guardar` commitea los docs y cierra la fase                                                          |
 | `/pair:wbs [N|agregar <título>|guardar]` | Fase 2: desglose en hojas de una línea; `agregar` suma una hoja, `guardar` commitea la WBS                         |
-| `/pair:plan [hito|guardar]`              | Fase 3 (opcional): ideas con pro y contra; `guardar` escribe los bloques y es la puerta de la `Verificación:`      |
+| `/pair:plan [hito|guardar]`              | Fase 3 (opcional): ideas con pro y contra; `guardar` (pelado) valida la `Verificación:` y commitea                 |
 | `/pair:arrancar [hito]`                  | Fase 4: hidrata la hoja con su plan (idea, motivo, decisiones y verificación); sin plan propone la `Verificación:` |
 | `/pair:tarea [id]`                       | Hoja en curso: anuncia la hoja y carga su bloque del plan                                                          |
 | `/pair:revisar [id]`                     | Puerta de calidad: revisa quien no implementó y evalúa el desvío de la idea                                        |
@@ -166,7 +169,7 @@ reemplazan: la validación, la hidratación y los commits siguen en el código.
 | :----------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
 | "implementá esta hoja", "encargate vos", "la hago yo"              | Fase 4 (`pair-start`): la IA implementa la hoja o vuelve al sparring                                             |
 | "quiero una funcionalidad nueva"                                   | Fase 1 (`pair-prd`) y después Fase 2 (`pair-wbs`): itera el alcance y baja a hojas nuevas                        |
-| "no me gusta el plan, hagámoslo de nuevo"                          | Fase 3 (`pair-plan`): reescribe el bloque y lo valida con `/pair:plan guardar`                                   |
+| "no me gusta el plan, hagámoslo de nuevo"                          | Fase 3 (`pair-plan`): reescribe el bloque en el archivo y lo valida con `/pair:plan guardar`                     |
 | "agregá una hoja al hito"                                          | Fase 2 (`pair-wbs`): `/pair:wbs agregar <título>`; la `Verificación:` queda pendiente hasta `/pair:plan guardar` |
 | "no me gusta el PRD", "no me gusta la WBS, hagámoslo de nuevo"     | Rehace esa fase con `/pair:prd` o `/pair:wbs` en una sesión nueva                                                |
 | "quiero hacer el PRD", "desglosar el hito", "quiero hacer el plan" | La fase que corresponda, en una sesión nueva                                                                     |

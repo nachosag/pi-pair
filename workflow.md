@@ -55,7 +55,7 @@ apuntó. Un cierre de fase (`/pair:prd guardar`, `/pair:wbs guardar`,
 
 Lo que ya está escrito no se rompe: un `.pair/` viejo se sigue leyendo —la
 sección `## Diseño` y la etiqueta `Check:` valen como `## Plan` y
-`Verificación:`— y `/pair:plan guardar` lo reescribe en el formato nuevo.
+`Verificación:`—; lo que se escribe de nuevo sale en el formato nuevo.
 
 ### Entrada por lenguaje natural
 
@@ -216,13 +216,14 @@ A partir de la WBS, el desarrollo avanza en un **loop por hito** que se repite h
 - **Confirmación, en los dos caminos:** la verificación no se guarda nunca sin el OK explícito del humano.
   - **Implementa el humano:** la IA pregunta cómo se verifica, el humano elige el tipo —los tests no se imponen por defecto: hay gente que no los hace, y gente que no los hace sobre el frontend; la IA puede sugerir el que le parece que encaja—, y la IA escribe la línea y los pasos y se los lee de vuelta para que confirme.
   - **Implementa la IA** («encargate vos» después de `/pair:arrancar`): la IA **propone** la línea `Verificación:` con lo que va a correr, el humano la confirma o la corrige, y recién entonces se guarda y se implementa. Sin plan alcanza con esto: no hay `Idea:` ni `Motivo:`.
-- **Puerta de atomicidad (`/pair:plan guardar`):** valida que cada hoja que se está planificando tenga su bloque con una línea `Verificación:`. Si la verificación pide un segundo resultado verificable, la hoja se **parte ahí mismo**, antes de guardar: se agrega con `/pair:wbs agregar <título>` y se planifica. Con `por_hito`, todas las hojas en una pasada; con `por_tarea`, la hoja en curso. En ejecución la regla se sostiene igual: si al trabajar una hoja aparece un segundo resultado verificable, no se agranda la hoja en caliente — se agrega la hoja nueva y el trabajo en curso se cierra con lo que ya estaba definido.
+- **La IA escribe el archivo, `guardar` valida y commitea:** los bloques `### tNN` se escriben en la sección `## Plan` del archivo del hito durante la conversación, a medida que el humano elige —la idea, después cada decisión, al final la `Verificación:`—. El texto del plan nunca viaja como argumento de un comando: `guardar` va **pelado**, y cualquier texto detrás es un error porque el archivo ya está escrito.
+- **Puerta de atomicidad (`/pair:plan guardar`):** valida que cada hoja en alcance tenga su bloque con una `Verificación:` real —el placeholder `(falta)` de una hoja recién agregada no cuenta— y commitea los docs con la WBS. Si la verificación pide un segundo resultado verificable, la hoja se **parte ahí mismo**, antes de guardar: se agrega con `/pair:wbs agregar <título>` y se planifica. Con `por_hito`, todas las hojas en una pasada; con `por_tarea`, la hoja en curso. En ejecución la regla se sostiene igual: si al trabajar una hoja aparece un segundo resultado verificable, no se agranda la hoja en caliente — se agrega la hoja nueva y el trabajo en curso se cierra con lo que ya estaba definido.
 - **Sin fallback:** una hoja sin `Verificación:` no se trabaja ni se cierra, con plan o sin plan; y tampoco se cierra una hoja cuya verificación no se cumplió.
 - **Documentación y validación cruzada:** Sin templates fijos (surge de la conversación o de una _skill_).
   - **Por defecto propone el humano y la IA pregunta.** La IA no abre con un plan: abre con preguntas sobre lo que el humano ya sabe que quiere —qué tiene en la cabeza, qué probó, qué le importa de esta hoja—. Ante un hueco ofrece el terreno, no la solución: las opciones conocidas, qué gana y qué pierde cada una, y qué pregunta diría cuál sirve. Elige el humano, y la idea, su motivo y sus decisiones se escriben donde los pone `sesion`. Si no conoce el dominio, la IA le enseña el terreno antes de pedirle que elija —confiar en la IA sin perder el porqué—. Si pide el plan («pensalo vos»), la IA lo piensa y se lo entrega con el porqué —por qué esa idea y no las otras—, como una hoja delegada.
   - **Las preguntas «¿forma A o forma B?» son de esta fase:** en la Fase 4 ya están respondidas en el bloque, y si aparecen ahí, faltó plan.
   - En esa conversación entra el enfoque: si el humano no dijo con cuál encara la hoja, el _sparring_ lo pregunta antes de discutir la solución —la elección es del humano, y va escrita con su motivo y su costo—.
-- **Salida:** la sección `## Plan` del archivo del hito, con un bloque `### tNN` por hoja y su `Verificación:` confirmada, que es la guía de la Fase 4. `/pair:plan guardar` la escribe y la commitea con la WBS del hito. Los pasos de la hoja no salen de acá: se derivan en la Fase 4.
+- **Salida:** la sección `## Plan` del archivo del hito, escrita durante la conversación, con un bloque `### tNN` por hoja y su `Verificación:` confirmada, que es la guía de la Fase 4. `/pair:plan guardar` la valida y la commitea con la WBS del hito. Los pasos de la hoja no salen de acá: se derivan en la Fase 4.
 
 ---
 
@@ -290,17 +291,18 @@ corresponde.
   entra en la hoja", o un segundo resultado verificable que aparece en la Fase 3
   o en la Fase 4. El contrato es fijo: `/pair:wbs agregar <título>` agrega la hoja a
   la WBS y le crea su bloque `### tNN` en `## Plan` con la `Verificación:`
-  pendiente. El cambio **no queda cerrado** hasta guardar esa `Verificación:` de
-  un renglón con `/pair:plan guardar`. Si el ajuste no cabe en una sola hoja, se
-  proponen varias hojas separadas.
+  pendiente. El cambio **no queda cerrado** hasta escribir esa `Verificación:`
+  en su bloque y correr `/pair:plan guardar`. Si el ajuste no cabe en una sola
+  hoja, se proponen varias hojas separadas.
 - **Cambiar el plan de una hoja:** "quiero que esto se haga distinto", "no me
   gusta el plan de esta hoja". Vuelve a la Fase 3, en una sesión nueva: se
-  reescribe el bloque `### tNN` de esa hoja y se valida con `/pair:plan guardar`,
-  que vuelve a pasar la puerta de atomicidad. Sin `guardar` el cambio no existe
-  para la Fase 4; reabrir una hoja ya implementada es válido si el humano lo
-  pide. Lo ya decidido no se reabre solo: si el código se desvió de la idea, la
-  revisión evalúa el desvío y, si el humano lo acepta, se reescribe `Idea:` y se
-  agrega una línea `Desvío:` con qué cambió y por qué.
+  reescribe el bloque `### tNN` de esa hoja en el archivo del hito y se valida
+  con `/pair:plan guardar`, que vuelve a pasar la puerta de atomicidad y
+  commitea. Sin `guardar` el cambio no existe para la Fase 4; reabrir una hoja
+  ya implementada es válido si el humano lo pide. Lo ya decidido no se reabre
+  solo: si el código se desvió de la idea, la revisión evalúa el desvío y, si el
+  humano lo acepta, se reescribe `Idea:` y se agrega una línea `Desvío:` con qué
+  cambió y por qué.
 - **Cambio de alcance (funcionalidad nueva):** "quiero una funcionalidad nueva",
   una integración nueva o un alcance que se modifica. No se fuerza dentro de la
   sesión de implementación actual: se itera el alcance en la Fase 1
