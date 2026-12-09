@@ -1,212 +1,155 @@
 import { describe, expect, test } from 'bun:test'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 
-import { savePlanNote } from './store.ts'
+import type { Sesion } from './config.ts'
 
-const WBS = [
+import { planGate } from './store-design.ts'
+import { parseWbs } from './wbs.ts'
+
+/**
+ * La puerta de atomicidad: si el archivo que el agente ya escribió deja cada
+ * hoja en alcance con su `Verificación:` real. No escribe nada — el que
+ * commitea es el comando, y solo cuando esto responde `ok`.
+ */
+
+const HITO = [
   '## Hito 1 — Base',
   '',
   '- [ ] t01 — Sembrar repo',
   '- [ ] t02 — CI',
+]
+
+const BLOCK = (id: string, verificacion: string): string[] => [
+  '',
+  `### ${id} — Hoja ${id}`,
+  '',
+  `Verificación: ${verificacion}`,
+]
+
+/** Las dos hojas con verificación real de un renglón. */
+const COMPLETE = [
+  ...HITO,
+  '',
+  '## Plan',
+  ...BLOCK('t01', 'código — la suite pasa'),
+  ...BLOCK('t02', 'consola — el workflow imprime ok'),
 ].join('\n')
 
-type Scope = { sesion: 'por_hito' | 'por_tarea'; leafId: string | null }
+/** La hoja t02 todavía sin bloque: /pair:wbs agregar se lo abre pendiente. */
+const ONE_MISSING = [
+  ...HITO,
+  '',
+  '## Plan',
+  ...BLOCK('t01', 'los tests pasan'),
+].join('\n')
 
-function wbsText(root: string): string {
-  return fs.readFileSync(path.join(root, '.pair', 'wbs', 'hito-01.md'), 'utf8')
-}
+/** La hoja t02 con el placeholder que deja una hoja nueva. */
+const PLACEHOLDER = [
+  ...HITO,
+  '',
+  '## Plan',
+  ...BLOCK('t01', 'los tests pasan'),
+  ...BLOCK('t02', '(falta)'),
+].join('\n')
 
-/**
- * Toda nota rechazada tiene que dejar el archivo del hito byte a byte igual: la
- * puerta corre antes de la escritura, así que no se persiste nada.
- */
-function rejected(note: string, scope: Scope): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-gate-'))
-  try {
-    fs.mkdirSync(path.join(root, '.pair', 'wbs'), { recursive: true })
-    fs.writeFileSync(path.join(root, '.pair', 'wbs', 'hito-01.md'), WBS, 'utf8')
-    const result = savePlanNote(root, 1, note, scope)
-    expect(result.ok).toBe(false)
-    expect(wbsText(root)).toBe(WBS)
-    return result.ok ? '' : result.error
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true })
-  }
-}
+/** Un `.pair/` escrito por la versión anterior: `## Diseño` y `Check:`. */
+const LEGACY = [
+  ...HITO,
+  '',
+  '## Diseño',
+  '',
+  '### t01 — Hoja t01',
+  '',
+  'Check: el ADR existe',
+  '',
+  '### t02 — Hoja t02',
+  '',
+  'Check: el workflow corre',
+].join('\n')
 
+type Scope = { sesion: Sesion; leafId: string | null }
+
+const porHito: Scope = { sesion: 'por_hito', leafId: null }
 const porTarea = (leafId: string | null): Scope => ({
   sesion: 'por_tarea',
   leafId,
 })
-const porHito: Scope = { sesion: 'por_hito', leafId: null }
-const blk = (id: string, verificacion: string): string =>
-  `### ${id} — Hoja ${id}\n\nVerificación: ${verificacion}`
 
-describe('la puerta de la Verificación: distingue cada falla', () => {
-  test('un bloque sin Verificación: se rechaza por la verificación que le falta', () => {
-    const error = rejected(
-      '### t01 — Hoja t01\n\nIdea: una idea.\nMotivo: un motivo.',
-      porTarea('t01'),
-    )
-    expect(error).toContain('no tiene su Verificación:')
-    expect(error).not.toContain('no entra en un renglón')
+function gate(
+  text: string,
+  scope: Scope,
+): { ok: true } | { ok: false; error: string } {
+  return planGate(parseWbs(text), scope)
+}
+
+function rejected(text: string, scope: Scope): string {
+  const result = gate(text, scope)
+  expect(result.ok).toBe(false)
+  return result.ok ? '' : result.error
+}
+
+describe('la puerta exige la Verificación: de cada hoja en alcance', () => {
+  test('con todas las hojas del hito planificadas pasa', () => {
+    expect(gate(COMPLETE, porHito)).toEqual({ ok: true })
   })
 
-  test('una Verificación: vacía se rechaza como vacía', () => {
-    const error = rejected(
-      '### t01 — Hoja t01\n\nVerificación:',
-      porTarea('t01'),
-    )
-    expect(error).toContain('está vacía')
-    expect(error).not.toContain('no entra en un renglón')
-  })
-
-  test('una Verificación: que sigue en el renglón de abajo no entra en un renglón', () => {
-    const error = rejected(
-      '### t01 — Hoja t01\n\nVerificación: los tests pasan\ny el build también',
-      porTarea('t01'),
-    )
-    expect(error).toContain('no entra en un renglón')
-  })
-
-  test('una Verificación: con pasos indentados debajo pasa la puerta', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-gate-'))
-    try {
-      fs.mkdirSync(path.join(root, '.pair', 'wbs'), { recursive: true })
-      fs.writeFileSync(
-        path.join(root, '.pair', 'wbs', 'hito-01.md'),
-        WBS,
-        'utf8',
-      )
-      const note = [
-        '### t01 — Hoja t01',
-        '',
-        'Idea: una idea.',
-        'Verificación: visual — el tablero muestra la pieza',
-        '  1. apretá X',
-        '  2. andá hasta W',
-      ].join('\n')
-      expect(savePlanNote(root, 1, note, porTarea('t01'))).toEqual({ ok: true })
-      const text = wbsText(root)
-      expect(text).toContain(
-        'Verificación: visual — el tablero muestra la pieza',
-      )
-      expect(text).toContain('  1. apretá X')
-      expect(text).toContain('  2. andá hasta W')
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true })
-    }
-  })
-
-  test('un bloque con solo la Verificación: pasa: la hoja delegada no necesita plan', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-gate-'))
-    try {
-      fs.mkdirSync(path.join(root, '.pair', 'wbs'), { recursive: true })
-      fs.writeFileSync(
-        path.join(root, '.pair', 'wbs', 'hito-01.md'),
-        WBS,
-        'utf8',
-      )
-      const note = '### t01 — Hoja t01\n\nVerificación: la suite pasa'
-      expect(savePlanNote(root, 1, note, porTarea('t01'))).toEqual({ ok: true })
-      const text = wbsText(root)
-      expect(text).toContain('Verificación: la suite pasa')
-      expect(text).not.toContain('Idea:')
-      expect(text).not.toContain('Decisiones:')
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true })
-    }
-  })
-
-  test('un renglón pegado tras una línea en blanco tampoco entra en un renglón', () => {
-    const error = rejected(
-      '### t01 — Hoja t01\n\nVerificación: test unitario\n\n- render.test.ts: dibuja el tablero',
-      porTarea('t01'),
-    )
-    expect(error).toContain('indentá')
-  })
-
-  test('el placeholder (falta) no es una verificación y no pasa la puerta', () => {
-    const error = rejected(
-      '### t01 — Hoja t01\n\nVerificación: (falta)',
-      porTarea('t01'),
-    )
-    expect(error).toContain('está vacía')
-  })
-
-  test('una nota vieja con Check: pasa la puerta', () => {
-    const error = rejected(
-      '### t01 — Hoja t01\n\nCheck: el check viejo',
-      porTarea('t02'),
-    )
-    // Pasa la puerta de la verificación y falla solo por la hoja en curso.
-    expect(error).not.toContain('no tiene su Verificación:')
+  test('una hoja sin bloque no pasa y el mensaje la nombra', () => {
+    const error = rejected(ONE_MISSING, porHito)
     expect(error).toContain('t02')
-  })
-
-  test('la hoja en curso que quedó sin bloque conserva su mensaje', () => {
-    const error = rejected(blk('t01', 'la suite pasa'), porTarea('t02'))
-    expect(error).toContain('t02')
-    expect(error).toContain('no tiene su bloque con una Verificación:')
-  })
-
-  test('una nota correcta sigue entrando', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-gate-'))
-    try {
-      fs.mkdirSync(path.join(root, '.pair', 'wbs'), { recursive: true })
-      fs.writeFileSync(
-        path.join(root, '.pair', 'wbs', 'hito-01.md'),
-        WBS,
-        'utf8',
-      )
-      const result = savePlanNote(root, 1, blk('t01', 'ok'), porHito)
-      expect(result).toMatchObject({ ok: false })
-      expect(savePlanNote(root, 1, blk('t01', 'ok'), porTarea('t01'))).toEqual({
-        ok: true,
-      })
-      expect(wbsText(root)).toContain('Verificación: ok')
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true })
-    }
-  })
-})
-
-describe('por_tarea sin hoja en curso', () => {
-  test('no escribe y lo dice sin nombrar una hoja null', () => {
-    const error = rejected(blk('t01', 'ok'), porTarea(null))
-    expect(error).toContain('sesion=por_tarea')
+    expect(error).toContain('Verificación:')
     expect(error).not.toContain('null')
-    // El comando para elegir la hoja es el nuevo, en español.
+  })
+
+  test('el placeholder (falta) no es una verificación real', () => {
+    const error = rejected(PLACEHOLDER, porHito)
+    expect(error).toContain('t02')
+    expect(error).toContain('(falta)')
+  })
+
+  test('con por_hito nombra también las demás hojas que faltan', () => {
+    const error = rejected([...HITO, ''].join('\n'), porHito)
+    expect(error).toContain('t01')
+    expect(error).toContain('t02')
+  })
+
+  test('por_tarea valida solo la hoja en curso', () => {
+    expect(gate(ONE_MISSING, porTarea('t01'))).toEqual({ ok: true })
+  })
+
+  test('por_tarea con la hoja en curso sin verificación la nombra', () => {
+    const error = rejected(ONE_MISSING, porTarea('t02'))
+    expect(error).toContain('t02')
+    expect(error).toContain('Verificación:')
+  })
+
+  test('por_tarea sin hoja en curso no escribe nada y lo dice sin hoja null', () => {
+    const error = rejected(COMPLETE, porTarea(null))
+    expect(error).toContain('sesion=por_tarea')
     expect(error).toContain('/pair:tarea tNN')
+    expect(error).not.toContain('null')
+  })
+
+  test('lee el formato viejo: ## Diseño con Check: pasa la puerta', () => {
+    expect(gate(LEGACY, porHito)).toEqual({ ok: true })
   })
 })
 
 describe('los mensajes de la puerta hablan de plan y verificación', () => {
-  test('no dicen Check, diseño ni start', () => {
-    const messages = [
-      rejected('### t01 — Hoja t01\n\nIdea: una idea.', porTarea('t01')),
-      rejected('### t01 — Hoja t01\n\nVerificación:', porTarea('t01')),
-      rejected(
-        '### t01 — Hoja t01\n\nVerificación: los tests pasan\ny el build',
-        porTarea('t01'),
-      ),
-      rejected(blk('t01', 'la suite pasa'), porTarea('t02')),
-      rejected(blk('t01', 'la suite pasa'), porTarea(null)),
-      rejected('## Contratos\n\n- `parseWbs(text)`', porHito),
-      rejected(
-        `Contratos: \`parseWbs(text)\`.\n\n${blk('t01', 'ok')}`,
-        porHito,
-      ),
-      rejected(blk('t09', 'x'), porHito),
+  test('no hablan de nota, check ni diseño', () => {
+    const leafMessages = [
+      rejected(ONE_MISSING, porHito),
+      rejected(PLACEHOLDER, porHito),
+      rejected(ONE_MISSING, porTarea('t02')),
     ]
-    for (const message of messages) {
-      expect(message.toLowerCase()).not.toContain('check')
-      expect(message.toLowerCase()).not.toContain('diseñ')
-      expect(message.toLowerCase()).not.toContain('design')
-      expect(message.toLowerCase()).not.toContain('start')
-      expect(message.toLowerCase()).toContain('plan')
+    const scopeMessage = rejected(COMPLETE, porTarea(null))
+    for (const message of [...leafMessages, scopeMessage]) {
+      const lower = message.toLowerCase()
+      expect(lower).not.toContain('nota')
+      expect(lower).not.toContain('check')
+      expect(lower).not.toContain('diseñ')
+      expect(lower).toContain('plan')
+    }
+    for (const message of leafMessages) {
+      expect(message.toLowerCase()).toContain('verificación')
     }
   })
 })

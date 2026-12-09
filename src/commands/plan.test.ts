@@ -1,39 +1,133 @@
 import { describe, expect, test } from 'bun:test'
 
-import {
-  IDLESS,
-  IDLESS_PENDING,
-  LEGACY,
-  harness,
-  milestoneRef,
-} from './plan-harness.ts'
+import { IDLESS, LEGACY, WBS, harness, milestoneRef } from './plan-harness.ts'
 
-describe('/pair:plan por hoja: la hoja sin ID no es la hoja en curso', () => {
-  test('con sesion=por_tarea una hoja sin ID no se hidrata como hoja en curso', async () => {
-    const h = harness({ sesion: 'por_tarea' }, IDLESS)
+/** El hito con sus dos hojas planificadas: la puerta de `guardar` pasa. */
+const COMPLETE = `${WBS}
+
+### t02 — CI
+
+Verificación: consola — el workflow imprime ok`
+
+/** La hoja que abrió /pair:wbs agregar: el placeholder no es una verificación. */
+const PLACEHOLDER = `${WBS}
+
+### t02 — CI
+
+Verificación: (falta)`
+
+describe('/pair:plan guardar pelado: valida el archivo y commitea (S2)', () => {
+  test('con cada hoja planificada valida, commitea y no reescribe el archivo', async () => {
+    const h = harness({ sesion: 'por_hito' }, COMPLETE)
     try {
-      await h.run('')
-      expect(h.sent).toEqual([])
-      expect(h.notes.at(-1)?.type).toBe('error')
-      expect(h.notes.at(-1)?.message).toContain('no tiene ID')
-      expect(h.notes.at(-1)?.message).not.toContain('null')
-      expect(h.state.currentLeafId).toBeNull()
+      await h.run('guardar')
+      const msg = h.sent.at(-1) ?? ''
+      expect(msg).toContain('Plan guardado')
+      expect(msg).toContain('Git:')
+      expect(h.notes).toEqual([])
+      // El texto ya estaba escrito por el agente: guardar no lo toca.
+      expect(h.wbs()).toBe(COMPLETE)
     } finally {
       h.dispose()
     }
   })
 
-  test('guardar con sesion=por_tarea no le pasa una hoja null a la puerta', async () => {
-    const h = harness({ sesion: 'por_tarea' }, IDLESS_PENDING)
+  test('una hoja sin su bloque no pasa la puerta y no commitea', async () => {
+    const h = harness({ sesion: 'por_hito' })
     try {
-      await h.run(
-        'guardar ### t01 — Sembrar repo\n\nVerificación: la suite pasa',
-      )
-      const msg = h.sent.at(-1) ?? ''
-      expect(msg).toContain('Plan guardado')
-      expect(msg).not.toContain('null')
+      await h.run('guardar')
+      expect(h.notes.at(-1)?.type).toBe('error')
+      expect(h.notes.at(-1)?.message).toContain('t02')
+      expect(h.notes.at(-1)?.message).toContain('Verificación:')
+      expect(h.sent).toEqual([])
+      expect(h.wbs()).toBe(WBS)
+    } finally {
+      h.dispose()
+    }
+  })
+
+  test('el placeholder (falta) no es una verificación real', async () => {
+    const h = harness({ sesion: 'por_hito' }, PLACEHOLDER)
+    try {
+      await h.run('guardar')
+      expect(h.notes.at(-1)?.type).toBe('error')
+      expect(h.notes.at(-1)?.message).toContain('t02')
+      expect(h.notes.at(-1)?.message).toContain('Verificación:')
+      expect(h.sent).toEqual([])
+      expect(h.wbs()).toBe(PLACEHOLDER)
+    } finally {
+      h.dispose()
+    }
+  })
+
+  test('con sesion=por_tarea valida solo la hoja en curso', async () => {
+    const h = harness({ sesion: 'por_tarea' })
+    try {
+      await h.run('guardar')
       expect(h.notes).toEqual([])
-      expect(h.wbs()).toContain('### t01 — Sembrar repo')
+      expect(h.sent.at(-1) ?? '').toContain('Plan guardado')
+      expect(h.wbs()).toBe(WBS)
+    } finally {
+      h.dispose()
+    }
+  })
+
+  test('con sesion=por_tarea y sin hoja con ID lo dice sin nombrar una hoja null', async () => {
+    const h = harness({ sesion: 'por_tarea' }, IDLESS)
+    try {
+      await h.run('guardar')
+      const message = h.notes.at(-1)?.message ?? ''
+      expect(h.notes.at(-1)?.type).toBe('error')
+      expect(message).toContain('sesion=por_tarea')
+      expect(message).toContain('/pair:tarea tNN')
+      expect(message).not.toContain('null')
+      expect(h.sent).toEqual([])
+      expect(h.wbs()).toBe(IDLESS)
+    } finally {
+      h.dispose()
+    }
+  })
+
+  test('un archivo viejo (## Diseño con Check:) sigue pasando la puerta', async () => {
+    const h = harness({ sesion: 'por_hito' }, LEGACY)
+    try {
+      await h.run('guardar')
+      expect(h.notes).toEqual([])
+      expect(h.sent.at(-1) ?? '').toContain('Plan guardado')
+      expect(h.wbs()).toBe(LEGACY)
+    } finally {
+      h.dispose()
+    }
+  })
+})
+
+describe('/pair:plan guardar: la nota pegada ya no existe (S1, S4)', () => {
+  test('el texto después de guardar avisa que el plan va en el archivo y no toca nada', async () => {
+    const h = harness({ sesion: 'por_hito' }, COMPLETE)
+    try {
+      await h.run('guardar ### t02 — CI\n\nVerificación: x')
+      const message = h.notes.at(-1)?.message ?? ''
+      expect(h.notes.at(-1)?.type).toBe('error')
+      expect(message).toContain('guardar')
+      expect(message).toContain('archivo')
+      expect(message).toContain('## Plan')
+      expect(message).not.toContain('La nota lleva texto fuera de los bloques')
+      expect(h.sent).toEqual([])
+      expect(h.wbs()).toBe(COMPLETE)
+    } finally {
+      h.dispose()
+    }
+  })
+
+  test('la descripción y el completado anuncian guardar sin nota', () => {
+    const h = harness()
+    try {
+      const command = h.command() as unknown as { description: string }
+      expect(command.description).toContain('guardar')
+      expect(command.description).not.toContain('<nota>')
+      expect(h.command().getArgumentCompletions?.('g')).toEqual([
+        { value: 'guardar', label: 'guardar' },
+      ])
     } finally {
       h.dispose()
     }
@@ -70,36 +164,6 @@ describe('/pair:plan: lo de siempre sigue igual', () => {
     }
   })
 
-  test('guardar escribe la nota y confirma con el mensaje de plan guardado', async () => {
-    const h = harness({ sesion: 'por_hito' })
-    try {
-      await h.run(
-        'guardar ### t02 — CI\n\nVerificación: consola — el workflow imprime ok',
-      )
-      expect(h.wbs()).toContain('### t02 — CI')
-      expect(h.wbs()).toContain(
-        'Verificación: consola — el workflow imprime ok',
-      )
-      expect(h.sent.at(-1) ?? '').toContain('Plan guardado')
-      expect(h.notes).toEqual([])
-    } finally {
-      h.dispose()
-    }
-  })
-
-  test('guardar con una nota vacía enseña el formato y no escribe', async () => {
-    const h = harness({ sesion: 'por_hito' })
-    try {
-      const before = h.wbs()
-      await h.run('guardar')
-      expect(h.wbs()).toBe(before)
-      expect(h.notes.at(-1)?.type).toBe('error')
-      expect(h.notes.at(-1)?.message).toContain('/pair:plan guardar <nota>')
-    } finally {
-      h.dispose()
-    }
-  })
-
   test('el selector de hito por número sigue resolviendo el hito', async () => {
     const h = harness({ sesion: 'por_hito' })
     try {
@@ -125,76 +189,15 @@ describe('/pair:plan: lo de siempre sigue igual', () => {
     }
   })
 
-  test('el completado y la descripción anuncian guardar', () => {
-    const h = harness()
+  test('con sesion=por_tarea una hoja sin ID no se hidrata como hoja en curso', async () => {
+    const h = harness({ sesion: 'por_tarea' }, IDLESS)
     try {
-      const command = h.command()
-      expect(command.getArgumentCompletions?.('g')).toEqual([
-        { value: 'guardar', label: 'guardar' },
-      ])
-    } finally {
-      h.dispose()
-    }
-  })
-})
-
-describe('/pair:plan guardar: la puerta de atomicidad', () => {
-  test('un bloque sin Verificación: rechaza el guardado y deja el archivo igual', async () => {
-    const h = harness({ sesion: 'por_hito' })
-    try {
-      const before = h.wbs()
-      await h.run('guardar ### t02 — CI\n\nIdea: un workflow mínimo')
-      expect(h.wbs()).toBe(before)
-      expect(h.notes.at(-1)?.type).toBe('error')
-      expect(h.notes.at(-1)?.message).toContain('Verificación:')
-      expect(h.notes.at(-1)?.message).toContain('t02')
+      await h.run('')
       expect(h.sent).toEqual([])
-    } finally {
-      h.dispose()
-    }
-  })
-
-  test('una hoja con su Verificación: vacía no pasa la puerta', async () => {
-    const h = harness({ sesion: 'por_hito' })
-    try {
-      const before = h.wbs()
-      await h.run('guardar ### t02 — CI\n\nVerificación:')
-      expect(h.wbs()).toBe(before)
       expect(h.notes.at(-1)?.type).toBe('error')
-      expect(h.notes.at(-1)?.message).toContain('vacía')
-    } finally {
-      h.dispose()
-    }
-  })
-
-  test('un bloque con solo Verificación: pasa: es la hoja delegada sin plan', async () => {
-    const h = harness({ sesion: 'por_hito' })
-    try {
-      await h.run(
-        'guardar ### t02 — CI\n\nVerificación: código — el workflow corre',
-      )
-      const msg = h.sent.at(-1) ?? ''
-      expect(msg).toContain('Plan guardado')
-      expect(h.notes).toEqual([])
-      expect(h.wbs()).toContain('### t02 — CI')
-      expect(h.wbs()).toContain('Verificación: código — el workflow corre')
-    } finally {
-      h.dispose()
-    }
-  })
-
-  test('guardar reescribe la sección vieja ## Diseño al formato nuevo', async () => {
-    const h = harness({ sesion: 'por_hito' }, LEGACY)
-    try {
-      await h.run(
-        'guardar ### t01 — Sembrar repo\n\nIdea: un repo mínimo\nVerificación: la suite pasa',
-      )
-      const text = h.wbs()
-      expect(text).toContain('## Plan')
-      expect(text).not.toContain('## Diseño')
-      expect(text).toContain('Verificación: la suite pasa')
-      expect(text).not.toContain('Check:')
-      expect(h.sent.at(-1) ?? '').toContain('Plan guardado')
+      expect(h.notes.at(-1)?.message).toContain('no tiene ID')
+      expect(h.notes.at(-1)?.message).not.toContain('null')
+      expect(h.state.currentLeafId).toBeNull()
     } finally {
       h.dispose()
     }

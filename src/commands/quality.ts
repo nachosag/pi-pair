@@ -116,11 +116,12 @@ export function registerQualityCommands(
         return
       }
       // S2: the leaf closes with its Verificación: in a `## Plan` block. The
-      // harness cannot judge the verificación semantically; having the one-line
-      // `Verificación:` is the gate. The plan itself is optional (S4, S7).
+      // harness cannot judge the verificación semantically; a real
+      // `Verificación:` —non-empty, not the `(falta)` placeholder— is the gate.
+      // The plan itself is optional (S4, S7).
       if (!leafHasVerificacion(mf.doc, leaf.id)) {
         ctx.ui.notify(
-          `La hoja ${leaf.id} no tiene su Verificación: en un bloque ### tNN de ## Plan, así que no se cierra: pedí /pair:plan; si te delega la hoja, proponé la línea, el humano la confirma y la guardás con /pair:plan guardar.`,
+          `La hoja ${leaf.id} no tiene su Verificación: en un bloque ### tNN de ## Plan, así que no se cierra: pedí /pair:plan; si te delega la hoja, proponé la línea, el humano la confirma, la escribís en su bloque y la guardás con /pair:plan guardar.`,
           'error',
         )
         return

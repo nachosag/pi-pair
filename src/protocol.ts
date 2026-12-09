@@ -67,7 +67,7 @@ export function planPhaseMessage(opts: {
   if (opts.slice.trim() !== '') lines.push('', label, '', opts.slice.trim())
   lines.push(
     '',
-    'Cerrá el plan con /pair:plan guardar <nota> (bloques ### tNN — título). Es la puerta de atomicidad: valida una Verificación: de un renglón por hoja planificada; si una verificación no entra en un renglón, la hoja se parte antes de aprobar el plan (hoja nueva: /pair:wbs agregar <título>).',
+    'Cerrá el plan con /pair:plan guardar pelado: los bloques ### tNN los escribís vos en el archivo del hito (## Plan) a medida que el humano elige. guardar es la puerta de atomicidad: valida que cada hoja en alcance tenga su Verificación: real —el placeholder (falta) no cuenta— y commitea; si la verificación pide un segundo resultado verificable, la hoja se parte antes de aprobar el plan (hoja nueva: /pair:wbs agregar <título>).',
   )
   return lines.join('\n')
 }

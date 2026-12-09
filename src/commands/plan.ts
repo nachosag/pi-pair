@@ -9,11 +9,11 @@ import type { MilestoneFile } from '../store.ts'
 import { commitDocsNow } from '../commit-notes.ts'
 import { PAIR_WBS_DIR } from '../config.ts'
 import { planPhaseMessage, planSavedMessage } from '../protocol.ts'
+import { planGate } from '../store-design.ts'
 import {
   currentMilestoneFile,
   findActiveMilestoneFile,
   findMilestoneFile,
-  savePlanNote,
 } from '../store.ts'
 import { renderPlanBlock } from '../wbs-design.ts'
 import {
@@ -57,9 +57,11 @@ function blockText(block: WbsPlanBlock | null): string | null {
 /**
  * Pair Fase 3: Plan (opcional). /pair:plan hydrates the current milestone and
  * its leaves without a `Verificación:`, or —with `sesion=por_tarea`— just the
- * leaf in curso and its block. /pair:plan guardar <nota> is the atomicity gate:
- * it merges the note's `### tNN` blocks into `## Plan` by leaf id and refuses
- * to write unless every leaf in scope has a one-line `Verificación:`.
+ * leaf in curso and its block. The agent writes the `### tNN` blocks into the
+ * milestone file while the conversation goes; `/pair:plan guardar` is bare and
+ * is the atomicity gate: it validates that every leaf in scope has its real
+ * `Verificación:` (non-empty, not the `(falta)` placeholder) in `## Plan` and
+ * commits. The plan text never travels as a command argument.
  */
 export function registerPlanCommand(
   pi: ExtensionAPI,
@@ -67,7 +69,7 @@ export function registerPlanCommand(
 ): void {
   pi.registerCommand('pair:plan', {
     description:
-      'Pair Fase 3: plan de la hoja o del hito (opcional); `guardar <nota>` mergea los bloques ### tNN y valida la Verificación:',
+      'Pair Fase 3: plan de la hoja o del hito (opcional); `guardar` valida la Verificación: de cada hoja en ## Plan y commitea',
     getArgumentCompletions: (prefix: string) => {
       const hits = ['guardar'].filter((o) => o.startsWith(prefix))
       return hits.length > 0
@@ -89,8 +91,9 @@ export function registerPlanCommand(
         )
         return
       }
-      // The note keeps its line breaks: one `### tNN` block per line range.
-      const note = isSave
+      // guardar va pelado: los bloques ### tNN los escribe el agente en el
+      // archivo del hito, así que cualquier texto detrás del verbo es un error.
+      const stray = isSave
         ? args
             .trim()
             .replace(/^guardar\b/u, '')
@@ -123,24 +126,19 @@ export function registerPlanCommand(
       const milestone = mf.doc.milestones[0]!
       const leaf = leafInPlay(state, mf)
       if (isSave) {
-        if (note === '') {
+        if (stray !== '') {
           ctx.ui.notify(
-            'Formato: /pair:plan guardar <nota>, con un bloque ### tNN — título por hoja, su Verificación: de un renglón y su detalle indentado.',
+            `\`guardar\` va sin texto: los bloques ### tNN los escribe el agente en el archivo del hito (## Plan) durante la conversación, y /pair:plan guardar solo valida la Verificación: de cada hoja y commitea. Editá ${mf.fileName} y volvé a correr /pair:plan guardar.`,
             'error',
           )
           return
         }
-        const result = savePlanNote(
-          ctx.cwd,
-          mf.number ?? milestone.number ?? -1,
-          note,
-          {
-            sesion,
-            leafId: sesion === 'por_tarea' ? (leaf?.id ?? null) : null,
-          },
-        )
-        if (!result.ok) {
-          ctx.ui.notify(result.error, 'error')
+        const gate = planGate(mf.doc, {
+          sesion,
+          leafId: sesion === 'por_tarea' ? (leaf?.id ?? null) : null,
+        })
+        if (!gate.ok) {
+          ctx.ui.notify(gate.error, 'error')
           return
         }
         const gitNote = await commitDocsNow(

@@ -130,22 +130,6 @@ export function planSectionIn(
 }
 
 /**
- * Todas las secciones de plan viejo del archivo, de adelante para atrás: el
- * orden de aparición, con cada `endLine` apuntando al heading de la próxima (o
- * al fin del archivo). `dropLegacySections` (./store-plan.ts) las consume al
- * revés, para splicear de atrás hacia adelante sin correr los índices.
- */
-export function legacyPlanSections(lines: string[]): PlanSection[] {
-  const sections: PlanSection[] = []
-  for (let i = 0; i < lines.length; i++) {
-    if (!LEGACY_PLAN_HEADING.test(lines[i] ?? '')) continue
-    const endLine = endOfSection(lines, i, lines.length)
-    sections.push({ headingLine: i, endLine })
-  }
-  return sections
-}
-
-/**
  * El texto del hito sin su sección de plan, vieja o nueva (el plan se pasa
  * aparte, así que incluirlo en la copia lo duplicaría).
  */

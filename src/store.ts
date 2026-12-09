@@ -7,8 +7,7 @@ import {
   wbsIndexPath,
   wbsMilestoneFiles,
 } from './config.ts'
-import { type Fail, type PlanScope, planNoteUpdate } from './store-design.ts'
-import { dropLegacySections, planRange } from './store-plan.ts'
+import { planRange } from './store-plan.ts'
 import { type WbsIssue, validateWbs } from './wbs-validate.ts'
 import {
   type WbsDoc,
@@ -161,7 +160,8 @@ export function markLeafDoneInMilestone(
 /**
  * Append a one-line leaf to a milestone file and refresh the index. Its plan
  * block opens with the pending `Verificación: (falta)` placeholder, so the
- * change stays open until `/pair:plan guardar` writes a real one.
+ * change stays open until the agent writes a real one in the file and
+ * `/pair:plan guardar` commits it.
  */
 export function addLeafToMilestone(
   root: string,
@@ -181,46 +181,6 @@ export function addLeafToMilestone(
   if (!result.ok) return result
   writeBack(root, mf, result.text)
   return { ok: true, id: result.id }
-}
-
-/**
- * Save a plan note (`### tNN` blocks) into the milestone's `## Plan`, merged by
- * leaf id. The note rules and the atomicity gate live in store-design.ts: they
- * run before this writes, so a rejected save leaves the file byte-identical.
- *
- * Writing is always the new format: the section is written as `## Plan` and a
- * legacy `## Diseño` heading is renamed in place, its `Check:` lines coming out
- * as `Verificación:` (S12). Reading keeps accepting both.
- */
-export function savePlanNote(
-  root: string,
-  milestoneNumber: number,
-  note: string,
-  scope: PlanScope,
-): { ok: true } | Fail {
-  const mf = readMilestoneFiles(root).files.find(
-    (f) => f.number === milestoneNumber,
-  )
-  if (!mf)
-    return { ok: false, error: `No encontré el Hito ${milestoneNumber}.` }
-  const lines = mf.text.split('\n')
-  const [at, end] = planRange(lines)
-  const update = planNoteUpdate({
-    note,
-    section: at === -1 ? [] : lines.slice(at + 1, end),
-    leaves: mf.doc.milestones[0]!.leaves.flatMap((l) => (l.id ? [l.id] : [])),
-    scope,
-    milestoneNumber,
-  })
-  if (!update.ok) return update
-  const body = ['## Plan', '', ...update.body, '']
-  if (at !== -1) lines.splice(at, end - at, ...body)
-  const text =
-    at === -1
-      ? `${mf.text.trimEnd()}\n\n${body.join('\n').trimEnd()}\n`
-      : dropLegacySections(lines).join('\n')
-  writeBack(root, mf, text)
-  return { ok: true }
 }
 
 /** The milestone's plan section as written, if there is one. */
@@ -273,5 +233,5 @@ export function prdExists(root: string): boolean {
 }
 
 // Re-exports so commands keep a single storage import.
-export { dropLegacySections, planRange } from './store-plan.ts'
+export { planRange } from './store-plan.ts'
 export { findLeafById, milestoneIsDone, pendingLeaves, validateWbs }
